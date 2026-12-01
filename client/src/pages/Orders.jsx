@@ -1,0 +1,362 @@
+import { useMemo, useState } from "react";
+import { Plus, Search, ClipboardList, Pencil, Trash2, Check, Ban, RotateCcw } from "lucide-react";
+import { api } from "../lib/api";
+import { usd, inr, shortDate, today, STATUSES, nextStatus } from "../lib/format";
+import {
+  PageHeader, Modal, Field, StatusBadge, Empty, Loading, ErrorBanner, useLoad, useForm, useSubmit
+} from "../components/ui";
+
+const FILTERS = [
+  { key: "active", label: "Active" },
+  { key: "", label: "All" },
+  ...STATUSES.map(s => ({ key: s.key, label: s.short })),
+  { key: "cancelled", label: "Cancelled" }
+];
+
+export default function Orders({ go }) {
+  const [filter, setFilter] = useState("active");
+  const [accountId, setAccountId] = useState("");
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState(null); // null | "new" | order
+  const [viewing, setViewing] = useState(null);
+
+  const lists = useLoad(async () => {
+    const [accounts, manufacturers, settings] = await Promise.all([
+      api.accounts(), api.manufacturers(), api.settings()
+    ]);
+    return { accounts, manufacturers, settings };
+  });
+  const orders = useLoad(
+    () => api.orders({ status: filter || undefined, account_id: accountId || undefined, q: query || undefined }),
+    [filter, accountId, query]
+  );
+
+  function saved(order) {
+    setEditing(null);
+    setViewing(order);
+    orders.reload();
+  }
+
+  const noAccounts = lists.data && lists.data.accounts.length === 0;
+
+  return (
+    <>
+      <PageHeader eyebrow="ORDERS" title="Orders">
+        <button className="primary-btn small" onClick={() => setEditing("new")} disabled={!lists.data || noAccounts}>
+          <Plus size={16} /> New order
+        </button>
+      </PageHeader>
+
+      <ErrorBanner error={lists.error || orders.error} onRetry={() => { lists.reload(); orders.reload(); }} />
+
+      {noAccounts && (
+        <div className="notice-banner">
+          First add at least one eBay account, then you can add orders.
+          <button className="link-btn" onClick={() => go("accounts")}>Add eBay account →</button>
+        </div>
+      )}
+
+      <section className="toolbar">
+        <div className="chips">
+          {FILTERS.map(f => (
+            <button key={f.key || "all"} className={`chip ${filter === f.key ? "on" : ""}`} onClick={() => setFilter(f.key)}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <div className="toolbar-right">
+          <select value={accountId} onChange={e => setAccountId(e.target.value)} aria-label="Filter by eBay account">
+            <option value="">All accounts</option>
+            {lists.data?.accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+          <form className="search" onSubmit={e => { e.preventDefault(); setQuery(search.trim()); }}>
+            <Search size={15} />
+            <input value={search} onChange={e => setSearch(e.target.value)} onBlur={() => setQuery(search.trim())}
+              placeholder="Product, order no, customer, tracking" />
+          </form>
+        </div>
+      </section>
+
+      <section className="panel table-panel">
+        {orders.loading && !orders.data ? <Loading /> :
+          orders.data?.length ? (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Date</th><th>Product</th><th>Account</th><th>Manufacturer</th>
+                    <th>Status</th><th className="num">Payout</th><th className="num">Profit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orders.data.map(order => (
+                    <tr key={order.id} onClick={() => setViewing(order)} className="clickable">
+                      <td className="nowrap">{shortDate(order.order_date)}</td>
+                      <td>
+                        <strong>{order.product_name}</strong>
+                        <span className="sub">{[order.ebay_order_no && `#${order.ebay_order_no}`, order.customer_name].filter(Boolean).join(" · ")}</span>
+                      </td>
+                      <td>{order.ebay_accounts?.name}</td>
+                      <td>{order.manufacturers?.name || <span className="faint">—</span>}</td>
+                      <td><StatusBadge status={order.status} /></td>
+                      <td className="num">{usd(order.net_usd)}</td>
+                      <td className={`num ${order.profit_inr < 0 ? "neg" : "pos"}`}>{inr(order.profit_inr)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty icon={ClipboardList} title="No orders here"
+              text={filter === "active" ? "Orders that are not delivered yet will show here." : "Try another filter."} />
+          )}
+      </section>
+
+      {editing && lists.data && (
+        <OrderForm
+          order={editing === "new" ? null : editing}
+          lists={lists.data}
+          onClose={() => setEditing(null)}
+          onSaved={saved}
+        />
+      )}
+      {viewing && (
+        <OrderDetail
+          order={viewing}
+          onClose={() => setViewing(null)}
+          onEdit={() => { setEditing(viewing); setViewing(null); }}
+          onChanged={order => { setViewing(order); orders.reload(); }}
+          onDeleted={() => { setViewing(null); orders.reload(); }}
+        />
+      )}
+    </>
+  );
+}
+
+function OrderForm({ order, lists, onClose, onSaved }) {
+  const { accounts, manufacturers, settings } = lists;
+  const { values, set } = useForm({
+    account_id: order?.account_id || (accounts.length === 1 ? accounts[0].id : ""),
+    manufacturer_id: order?.manufacturer_id || "",
+    ebay_order_no: order?.ebay_order_no || "",
+    product_name: order?.product_name || "",
+    customer_name: order?.customer_name || "",
+    customer_country: order?.customer_country || "",
+    order_date: order?.order_date || today(),
+    sale_usd: order?.sale_usd ?? "",
+    fee_usd: order?.fee_usd ?? "",
+    usd_inr_rate: order?.usd_inr_rate ?? settings.usd_inr_rate,
+    making_inr: order?.making_inr ?? "",
+    shipping_inr: order?.shipping_inr ?? "",
+    packing_inr: order?.packing_inr ?? "",
+    other_inr: order?.other_inr ?? "",
+    notes: order?.notes || ""
+  });
+  const save = useSubmit();
+
+  const preview = useMemo(() => {
+    const n = key => Number(values[key] || 0);
+    const netUsd = n("sale_usd") - n("fee_usd");
+    const netInr = netUsd * n("usd_inr_rate");
+    const cost = n("making_inr") + n("shipping_inr") + n("packing_inr") + n("other_inr");
+    return { netUsd, netInr, cost, profit: netInr - cost };
+  }, [values]);
+
+  async function submit(event) {
+    event.preventDefault();
+    const result = await save.run(() => order ? api.updateOrder(order.id, values) : api.createOrder(values));
+    if (result) onSaved(result);
+  }
+
+  return (
+    <Modal title={order ? "Edit order" : "New order"} onClose={onClose} wide>
+      <form onSubmit={submit} className="form">
+        <h4 className="form-section">Order</h4>
+        <div className="grid-3">
+          <Field label="eBay account *">
+            <select value={values.account_id} onChange={set("account_id")} required>
+              <option value="">Select account</option>
+              {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </Field>
+          <Field label="eBay order no.">
+            <input value={values.ebay_order_no} onChange={set("ebay_order_no")} placeholder="12-34567-89012" />
+          </Field>
+          <Field label="Order date">
+            <input type="date" value={values.order_date} onChange={set("order_date")} required />
+          </Field>
+          <Field label="Product name *" span={2}>
+            <input value={values.product_name} onChange={set("product_name")} required placeholder="What was ordered" />
+          </Field>
+          <Field label="Manufacturer">
+            <select value={values.manufacturer_id} onChange={set("manufacturer_id")}>
+              <option value="">Not assigned yet</option>
+              {manufacturers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Customer name">
+            <input value={values.customer_name} onChange={set("customer_name")} />
+          </Field>
+          <Field label="Customer country">
+            <input value={values.customer_country} onChange={set("customer_country")} placeholder="USA" />
+          </Field>
+        </div>
+
+        <h4 className="form-section">eBay money ($)</h4>
+        <div className="grid-3">
+          <Field label="Sale price ($)">
+            <input type="number" step="0.01" min="0" value={values.sale_usd} onChange={set("sale_usd")} placeholder="1500" />
+          </Field>
+          <Field label="eBay fees & charges ($)">
+            <input type="number" step="0.01" min="0" value={values.fee_usd} onChange={set("fee_usd")} placeholder="500" />
+          </Field>
+          <Field label="$ → ₹ rate" hint="Default comes from Settings">
+            <input type="number" step="0.0001" min="0.0001" value={values.usd_inr_rate} onChange={set("usd_inr_rate")} required />
+          </Field>
+        </div>
+
+        <h4 className="form-section">Your costs (₹)</h4>
+        <div className="grid-4">
+          <Field label="Making charge">
+            <input type="number" step="0.01" min="0" value={values.making_inr} onChange={set("making_inr")} placeholder="63000" />
+          </Field>
+          <Field label="Shipping / courier">
+            <input type="number" step="0.01" min="0" value={values.shipping_inr} onChange={set("shipping_inr")} />
+          </Field>
+          <Field label="Packing">
+            <input type="number" step="0.01" min="0" value={values.packing_inr} onChange={set("packing_inr")} />
+          </Field>
+          <Field label="Other">
+            <input type="number" step="0.01" min="0" value={values.other_inr} onChange={set("other_inr")} />
+          </Field>
+        </div>
+
+        <Field label="Notes">
+          <textarea rows={2} value={values.notes} onChange={set("notes")} />
+        </Field>
+
+        <div className="money-preview">
+          <div><span>Payout</span><strong>{usd(preview.netUsd)}</strong></div>
+          <div><span>Payout in ₹</span><strong>{inr(preview.netInr)}</strong></div>
+          <div><span>Costs</span><strong>{inr(preview.cost)}</strong></div>
+          <div className={preview.profit < 0 ? "neg" : "pos"}><span>Profit</span><strong>{inr(preview.profit)}</strong></div>
+        </div>
+
+        <ErrorBanner error={save.error} />
+        <div className="form-actions">
+          <button type="button" className="ghost-btn" onClick={onClose}>Cancel</button>
+          <button className="primary-btn small" disabled={save.busy}>{save.busy ? "Saving..." : "Save order"}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function OrderDetail({ order, onClose, onEdit, onChanged, onDeleted }) {
+  const next = nextStatus(order.status);
+  const [date, setDate] = useState(today());
+  const [courier, setCourier] = useState(order.courier || "");
+  const [tracking, setTracking] = useState(order.tracking_no || "");
+  const action = useSubmit();
+
+  async function move(status) {
+    const body = { status, date };
+    if (status === "shipped") Object.assign(body, { courier, tracking_no: tracking });
+    const result = await action.run(() => api.setStatus(order.id, body));
+    if (result) onChanged(result);
+  }
+
+  async function remove() {
+    if (!window.confirm(`Delete order "${order.product_name}"? This can't be undone.`)) return;
+    const result = await action.run(() => api.deleteOrder(order.id).then(() => true));
+    if (result) onDeleted();
+  }
+
+  const cancelled = order.status === "cancelled";
+  const currentIndex = STATUSES.findIndex(s => s.key === order.status);
+
+  return (
+    <Modal title={order.product_name} onClose={onClose} wide>
+      <div className="detail-head">
+        <StatusBadge status={order.status} />
+        <span className="muted">
+          {[order.ebay_accounts?.name, order.ebay_order_no && `#${order.ebay_order_no}`, shortDate(order.order_date)].filter(Boolean).join(" · ")}
+        </span>
+      </div>
+
+      <div className="detail-grid">
+        <section>
+          <h4 className="form-section">Status timeline</h4>
+          <ol className="timeline">
+            {STATUSES.map((s, i) => {
+              const at = order[`${s.key}_at`];
+              const done = !cancelled && i <= currentIndex;
+              return (
+                <li key={s.key} className={done ? "done" : ""}>
+                  <span className="dot">{done ? <Check size={12} /> : i + 1}</span>
+                  <div>
+                    <strong>{s.label}</strong>
+                    <span>{at && done ? shortDate(at) : "—"}</span>
+                    {s.key === "shipped" && done && (order.courier || order.tracking_no) && (
+                      <span>{[order.courier, order.tracking_no].filter(Boolean).join(" · ")}</span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+            {cancelled && (
+              <li className="cancelled"><span className="dot"><Ban size={12} /></span>
+                <div><strong>Cancelled</strong><span>{shortDate(order.cancelled_at)}</span></div></li>
+            )}
+          </ol>
+
+          {!cancelled && next && (
+            <div className="next-step">
+              <p>Next step: <strong>{next.label}</strong></p>
+              <div className="grid-2">
+                <Field label="Date"><input type="date" value={date} onChange={e => setDate(e.target.value)} /></Field>
+                {next.key === "shipped" && <Field label="Courier"><input value={courier} onChange={e => setCourier(e.target.value)} placeholder="DHL, FedEx..." /></Field>}
+                {next.key === "shipped" && <Field label="Tracking no." span={2}><input value={tracking} onChange={e => setTracking(e.target.value)} /></Field>}
+              </div>
+              <button className="primary-btn small" onClick={() => move(next.key)} disabled={action.busy}>
+                <Check size={15} /> Mark as {next.short}
+              </button>
+            </div>
+          )}
+        </section>
+
+        <section>
+          <h4 className="form-section">Money</h4>
+          <dl className="money-list">
+            <dt>Sale price</dt><dd>{usd(order.sale_usd)}</dd>
+            <dt>eBay fees</dt><dd>− {usd(order.fee_usd)}</dd>
+            <dt className="strong">Payout</dt><dd className="strong">{usd(order.net_usd)}</dd>
+            <dt>In ₹ (rate {Number(order.usd_inr_rate)})</dt><dd>{inr(order.net_inr)}</dd>
+            <dt>Making charge</dt><dd>− {inr(order.making_inr)}</dd>
+            <dt>Shipping</dt><dd>− {inr(order.shipping_inr)}</dd>
+            <dt>Packing</dt><dd>− {inr(order.packing_inr)}</dd>
+            <dt>Other</dt><dd>− {inr(order.other_inr)}</dd>
+            <dt className="strong">Profit</dt><dd className={`strong ${order.profit_inr < 0 ? "neg" : "pos"}`}>{inr(order.profit_inr)}</dd>
+          </dl>
+          <dl className="info-list">
+            <dt>Manufacturer</dt><dd>{order.manufacturers?.name || "Not assigned"}</dd>
+            <dt>Customer</dt><dd>{[order.customer_name, order.customer_country].filter(Boolean).join(", ") || "—"}</dd>
+            {order.notes && <><dt>Notes</dt><dd>{order.notes}</dd></>}
+          </dl>
+        </section>
+      </div>
+
+      <ErrorBanner error={action.error} />
+      <div className="form-actions spread">
+        <div className="row-gap">
+          <button className="ghost-btn danger" onClick={remove} disabled={action.busy}><Trash2 size={15} /> Delete</button>
+          {cancelled
+            ? <button className="ghost-btn" onClick={() => move("received")} disabled={action.busy}><RotateCcw size={15} /> Reopen</button>
+            : <button className="ghost-btn" onClick={() => window.confirm("Mark this order as cancelled?") && move("cancelled")} disabled={action.busy}><Ban size={15} /> Cancel order</button>}
+        </div>
+        <button className="primary-btn small" onClick={onEdit}><Pencil size={15} /> Edit</button>
+      </div>
+    </Modal>
+  );
+}

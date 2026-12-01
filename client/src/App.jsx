@@ -1,10 +1,21 @@
 import { useEffect, useState } from "react";
 import {
-  Activity, AlertTriangle, Boxes, LayoutDashboard, LogOut,
-  Package, RefreshCw, ShieldCheck, TrendingUp
+  Boxes, ClipboardList, Factory, LayoutDashboard, LogOut, Settings as SettingsIcon, ShieldCheck, Store
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase";
-import { getDashboard } from "./lib/api";
+import Dashboard from "./pages/Dashboard";
+import Orders from "./pages/Orders";
+import Manufacturers from "./pages/Manufacturers";
+import Accounts from "./pages/Accounts";
+import Settings from "./pages/Settings";
+
+const PAGES = [
+  { key: "dashboard", label: "Dashboard", icon: LayoutDashboard, component: Dashboard },
+  { key: "orders", label: "Orders", icon: ClipboardList, component: Orders },
+  { key: "manufacturers", label: "Manufacturers", icon: Factory, component: Manufacturers },
+  { key: "accounts", label: "eBay accounts", icon: Store, component: Accounts },
+  { key: "settings", label: "Settings", icon: SettingsIcon, component: Settings }
+];
 
 function Login({ onLogin }) {
   const [mode, setMode] = useState("login");
@@ -39,14 +50,14 @@ function Login({ onLogin }) {
     <main className="auth-shell">
       <section className="auth-card">
         <div className="brand-mark"><Boxes size={25} /></div>
-        <p className="eyebrow">INVENTORY MANAGEMENT</p>
+        <p className="eyebrow">ORDER & KHATA MANAGEMENT</p>
         <h1>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
-        <p className="muted">Sign in to manage your stock in one place.</p>
+        <p className="muted">Track eBay orders, manufacturing, profit and payments in one place.</p>
         <form onSubmit={submit} className="auth-form">
-          <label>Email address</label>
-          <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@company.com" required />
-          <label>Password</label>
-          <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 6 characters" minLength={6} required />
+          <label htmlFor="email">Email address</label>
+          <input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@company.com" required />
+          <label htmlFor="password">Password</label>
+          <input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 6 characters" minLength={6} required />
           {message && <div className="notice">{message}</div>}
           <button className="primary-btn" disabled={busy}>
             {busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}
@@ -64,98 +75,45 @@ function Login({ onLogin }) {
   );
 }
 
-function StatCard({ title, value, detail, icon: Icon, tone }) {
-  return (
-    <article className="stat-card">
-      <div className={`stat-icon ${tone}`}><Icon size={20} /></div>
-      <p className="stat-title">{title}</p>
-      <div className="stat-value">{value}</div>
-      <p className="stat-detail">{detail}</p>
-    </article>
-  );
-}
+const pageFromHash = () => {
+  const key = window.location.hash.replace("#", "");
+  return PAGES.some(p => p.key === key) ? key : "dashboard";
+};
 
-function Dashboard({ session, onLogout }) {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+function Shell({ session, onLogout }) {
+  const [page, setPage] = useState(pageFromHash);
 
-  async function load() {
-    setLoading(true);
-    setError("");
-    try {
-      const result = await getDashboard(session.access_token);
-      setData(result);
-    } catch (err) {
-      setError(err.response?.data?.error || err.message || "Could not load dashboard.");
-    } finally {
-      setLoading(false);
-    }
-  }
+  useEffect(() => {
+    const onHash = () => setPage(pageFromHash());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  const go = key => { window.location.hash = key; };
+  const Current = PAGES.find(p => p.key === page).component;
 
-  const summary = data?.summary || {};
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <div className="side-brand"><div className="brand-mark small"><Boxes size={20}/></div><span>Stockwise</span></div>
+        <div className="side-brand"><div className="brand-mark small"><Boxes size={20} /></div><span>Stockwise</span></div>
         <div className="nav-label">WORKSPACE</div>
-        <div className="nav-item active"><LayoutDashboard size={18}/> Dashboard</div>
-        <div className="nav-item disabled"><Package size={18}/> Products <span className="soon">Soon</span></div>
-        <div className="nav-item disabled"><Activity size={18}/> Stock movement <span className="soon">Soon</span></div>
+        <nav>
+          {PAGES.map(({ key, label, icon: Icon }) => (
+            <a key={key} href={`#${key}`} className={`nav-item ${page === key ? "active" : ""}`} title={label}>
+              <Icon size={18} /> <span>{label}</span>
+            </a>
+          ))}
+        </nav>
         <div className="sidebar-bottom">
-          <div className="user-mini"><div className="avatar">{(session.user.email || "U")[0].toUpperCase()}</div><div className="user-info"><strong>{session.user.email}</strong><span>Signed in</span></div></div>
-          <button className="logout-btn" onClick={onLogout}><LogOut size={17}/> Sign out</button>
+          <div className="user-mini">
+            <div className="avatar">{(session.user.email || "U")[0].toUpperCase()}</div>
+            <div className="user-info"><strong>{session.user.email}</strong><span>Signed in</span></div>
+          </div>
+          <button className="logout-btn" onClick={onLogout} title="Sign out"><LogOut size={17} /> <span>Sign out</span></button>
         </div>
       </aside>
-
       <main className="main-area">
-        <header className="topbar">
-          <div><p className="eyebrow">OVERVIEW</p><h1>Dashboard</h1></div>
-          <button className="refresh-btn" onClick={load} disabled={loading}><RefreshCw size={16} className={loading ? "spin" : ""}/> Refresh</button>
-        </header>
-
-        <section className="welcome-row">
-          <div><h2>Good to see you.</h2><p className="muted">Here’s what’s happening with your inventory today.</p></div>
-          <div className="date-chip"><span className="live-dot"></span> Inventory overview</div>
-        </section>
-
-        {error && <div className="error-banner">{error}<span> Check your API and database configuration.</span></div>}
-
-        <section className="stats-grid">
-          <StatCard title="Total products" value={loading ? "—" : (summary.totalProducts ?? 0)} detail="Products in catalogue" icon={Package} tone="blue"/>
-          <StatCard title="Total stock units" value={loading ? "—" : (summary.totalStock ?? 0)} detail="Current available quantity" icon={Boxes} tone="violet"/>
-          <StatCard title="Low stock items" value={loading ? "—" : (summary.lowStock ?? 0)} detail="At or below reorder level" icon={AlertTriangle} tone="amber"/>
-          <StatCard title="Stock movements" value={loading ? "—" : (summary.totalMovements ?? 0)} detail="Recorded transactions" icon={TrendingUp} tone="green"/>
-        </section>
-
-        <section className="content-grid">
-          <article className="panel">
-            <div className="panel-heading"><div><h3>Recent stock activity</h3><p className="muted">Latest inventory movements</p></div><span className="subtle-tag">LATEST 5</span></div>
-            {loading ? <div className="empty-state">Loading activity...</div> :
-              data?.recentMovements?.length ? (
-                <div className="activity-list">
-                  {data.recentMovements.map(item => (
-                    <div className="activity-row" key={item.id}>
-                      <div className={`movement-badge ${item.movement_type.toLowerCase()}`}>{item.movement_type}</div>
-                      <div className="activity-name"><strong>{item.products?.name || "Product"}</strong><span>{item.note || "Stock movement"}</span></div>
-                      <strong className="activity-qty">{item.movement_type === "OUT" ? "−" : "+"}{item.quantity}</strong>
-                    </div>
-                  ))}
-                </div>
-              ) : <div className="empty-state"><div className="empty-icon"><Activity size={22}/></div><strong>No activity yet</strong><span>Your recent stock movements will appear here.</span></div>
-            }
-          </article>
-          <article className="panel quick-panel">
-            <div className="panel-heading"><div><h3>Getting started</h3><p className="muted">Your workspace is ready</p></div></div>
-            <div className="check-row"><span className="check">✓</span><div><strong>Account connected</strong><p>You're signed in securely.</p></div></div>
-            <div className="check-row"><span className="check">✓</span><div><strong>Dashboard connected</strong><p>Live summary from your database.</p></div></div>
-            <div className="check-row pending"><span>3</span><div><strong>Add product management</strong><p>Next step: create and manage products.</p></div></div>
-            <div className="tip-box"><strong>Tip</strong><p>Add a few products to your Supabase products table to see your inventory summary update.</p></div>
-          </article>
-        </section>
-        <footer className="footer">Stockwise Inventory <span>•</span> Starter dashboard</footer>
+        <Current key={page} go={go} />
       </main>
     </div>
   );
@@ -183,8 +141,8 @@ export default function App() {
   }
 
   if (!supabaseConfigured) {
-    return <main className="auth-shell"><section className="auth-card"><div className="brand-mark"><Boxes/></div><h1>Connect your database</h1><p className="muted">Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to client/.env, then restart the frontend.</p></section></main>;
+    return <main className="auth-shell"><section className="auth-card"><div className="brand-mark"><Boxes /></div><h1>Connect your database</h1><p className="muted">Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to client/.env, then restart the frontend.</p></section></main>;
   }
   if (checking) return <main className="auth-shell"><div className="loading-text">Loading your workspace...</div></main>;
-  return session ? <Dashboard session={session} onLogout={logout}/> : <Login onLogin={setSession}/>;
+  return session ? <Shell session={session} onLogout={logout} /> : <Login onLogin={setSession} />;
 }
