@@ -34,6 +34,9 @@ export const api = {
   updateOrder: (id, body) => put(`/orders/${id}`, body),
   setStatus: (id, body) => patch(`/orders/${id}/status`, body),
   deleteOrder: id => del(`/orders/${id}`),
+  photos: orderId => get(`/orders/${orderId}/photos`),
+  addPhoto: (orderId, body) => http.post(`/orders/${orderId}/photos`, body, { timeout: 120000 }).then(r => r.data),
+  deletePhoto: (orderId, photoId) => del(`/orders/${orderId}/photos/${photoId}`),
 
   accounts: () => get("/accounts"),
   createAccount: body => post("/accounts", body),

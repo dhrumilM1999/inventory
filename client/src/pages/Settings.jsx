@@ -1,7 +1,66 @@
 import { useEffect, useState } from "react";
-import { Ban, Copy, ExternalLink, Link2, MessageCircle, RefreshCw, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Ban, Camera, Copy, ExternalLink, Gem, Link2, MessageCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { api } from "../lib/api";
-import { PageHeader, Field, Loading, ErrorBanner, useLoad, useSubmit } from "../components/ui";
+import { PageHeader, Field, Loading, ErrorBanner, Switch, useLoad, useSubmit } from "../components/ui";
+
+// Optional features. Off = hidden everywhere; nothing is required and saved data stays.
+const FEATURES = [
+  { key: "late_alerts", icon: AlertTriangle, title: "Late order alerts",
+    text: "Marks orders that passed eBay's ship-by date or sit at one step too long. Adds a \"Late\" filter, a dashboard list and a ship-by date on orders." },
+  { key: "photos", icon: Camera, title: "Order photos",
+    text: "Add the reference design and the final product photo to an order, and share them on WhatsApp." },
+  { key: "jewelry", icon: Gem, title: "Jewelry details",
+    text: "Metal, carat, shape, ring size and stone on each order, plus a button that sends these details to the manufacturer on WhatsApp." }
+];
+
+function FeaturesCard({ settings, onSaved }) {
+  const save = useSubmit();
+  const [days, setDays] = useState(settings.late_after_days);
+  useEffect(() => { setDays(settings.late_after_days); }, [settings.late_after_days]);
+
+  async function apply(body) {
+    const result = await save.run(() => api.saveSettings(body));
+    if (result) onSaved(result);
+  }
+  function saveDays() {
+    const n = Number(days);
+    if (n === settings.late_after_days) return;
+    if (Number.isInteger(n) && n >= 1 && n <= 90) apply({ late_after_days: n });
+    else { setDays(settings.late_after_days); save.setError("Days must be a whole number from 1 to 90."); }
+  }
+
+  return (
+    <section className="panel narrow">
+      <h3>Extra features</h3>
+      <p className="muted">Switch on only what you need. Turning a feature off just hides it; nothing you saved is deleted.</p>
+      <ul className="feature-list">
+        {FEATURES.map(f => {
+          const on = settings.features[f.key];
+          return (
+            <li key={f.key}>
+              <div className="feature-row">
+                <span className="feature-icon"><f.icon size={16} /></span>
+                <div className="feature-text"><strong>{f.title}</strong><span>{f.text}</span></div>
+                <Switch checked={on} label={f.title} disabled={save.busy}
+                  onChange={value => apply({ features: { [f.key]: value } })} />
+              </div>
+              {f.key === "late_alerts" && on && (
+                <div className="feature-extra">
+                  <Field label="Alert when an order stays at one step for (days)">
+                    <input type="number" min="1" max="90" step="1" value={days}
+                      onChange={e => setDays(e.target.value)} onBlur={saveDays}
+                      onKeyDown={e => e.key === "Enter" && (e.preventDefault(), e.currentTarget.blur())} />
+                  </Field>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <ErrorBanner error={save.error} />
+    </section>
+  );
+}
 
 // Secret link to the activity log (who signed in, what changed).
 function ActivityLinkCard() {
@@ -98,6 +157,8 @@ export default function Settings() {
           </form>
         </section>
       )}
+
+      {settings.data && <FeaturesCard settings={settings.data} onSaved={settings.setData} />}
 
       <ActivityLinkCard />
 

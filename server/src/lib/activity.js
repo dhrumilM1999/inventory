@@ -9,7 +9,9 @@ const LABELS = {
   sale_usd: "Sale ($)", fee_usd: "eBay fees ($)", usd_inr_rate: "$→₹ rate",
   making_inr: "Making (₹)", shipping_inr: "Shipping (₹)", packing_inr: "Packing (₹)", other_inr: "Other (₹)",
   status: "Status", courier: "Courier", tracking_no: "Tracking no.", notes: "Notes",
-  amount_inr: "Amount (₹)", paid_on: "Paid on", mode: "Mode", note: "Note"
+  amount_inr: "Amount (₹)", paid_on: "Paid on", mode: "Mode", note: "Note",
+  ship_by_date: "Ship-by date", metal: "Metal", carat: "Carat", shape: "Shape", ring_size: "Ring size", stone: "Stone",
+  late_after_days: "Late after (days)", late_alerts: "Late order alerts", photos: "Order photos", jewelry: "Jewelry details"
 };
 
 const norm = value => {

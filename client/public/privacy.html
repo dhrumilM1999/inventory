@@ -35,7 +35,7 @@
       <h2>Data we store</h2>
       <ul>
         <li><strong>Your account:</strong> the email address and password you sign in with (managed by our authentication provider, Supabase).</li>
-        <li><strong>Business records you enter:</strong> eBay account names, manufacturers, orders, costs, payments and the WhatsApp numbers you add.</li>
+        <li><strong>Business records you enter:</strong> eBay account names, manufacturers, orders, costs, payments and the WhatsApp numbers you add, and, if you turn them on, jewelry details, ship-by dates and order photos you upload.</li>
         <li><strong>Data received from eBay</strong> (only for eBay seller accounts you connect): order number, order date, item titles, SKUs and quantities,
           sale amounts and eBay fees, the buyer's eBay username, and the ship-to name and country. We do not receive or store buyer payment details.</li>
       </ul>
@@ -53,7 +53,7 @@
       we remove that user's personal data (buyer username, name and country) from our records, and disconnect them if they were a connected seller.</p>
 
       <h2>Where data is kept</h2>
-      <p>Data is stored in a Supabase (PostgreSQL) database with access restricted to the app's server. The website is hosted on Vercel and the API on Render.</p>
+      <p>Data is stored in a Supabase (PostgreSQL) database with access restricted to the app's server. Order photos are kept in private Supabase Storage and are only shown through links that expire after one hour; deleting a photo or its order deletes the file. The website is hosted on Vercel and the API on Render.</p>
 
       <h2>Your choices</h2>
       <p>You can edit or delete any record in the app. To delete your whole account and data, contact us at the address below.</p>

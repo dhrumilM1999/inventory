@@ -3,6 +3,7 @@ const cors = require("cors");
 const { requireAuth } = require("./middleware/requireAuth");
 const dashboardRoutes = require("./routes/dashboard");
 const orderRoutes = require("./routes/orders");
+const { router: photoRoutes } = require("./routes/photos");
 const accountRoutes = require("./routes/accounts");
 const { router: manufacturerRoutes } = require("./routes/manufacturers");
 const { router: settingsRoutes } = require("./routes/settings");
@@ -25,6 +26,8 @@ app.use(cors({
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "X-Share-Token"]
 }));
+// Photo uploads arrive as base64 JSON; they get a bigger limit than everything else.
+app.use("/api/orders/:orderId/photos", express.json({ limit: "8mb" }));
 // Keep the raw body: eBay notification signatures are checked against it.
 app.use(express.json({ limit: "1mb", verify: (req, _res, buf) => { req.rawBody = buf; } }));
 
@@ -44,6 +47,7 @@ app.use("/api", requireAuth);
 app.use("/api/ebay", ebayRoutes);
 app.use("/api/activity", activityRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/orders/:orderId/photos", photoRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/accounts", accountRoutes);
 app.use("/api/manufacturers", manufacturerRoutes);

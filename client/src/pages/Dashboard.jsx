@@ -3,14 +3,20 @@ import {
   ChevronLeft, ChevronRight, ClipboardList, DollarSign, IndianRupee, TrendingUp, Wallet, RefreshCw
 } from "lucide-react";
 import { api } from "../lib/api";
-import { usd, inr, shortDate, thisMonth, monthLabel, shiftMonth, STATUSES } from "../lib/format";
-import { PageHeader, Stat, Loading, ErrorBanner, Empty, StatusBadge, useLoad } from "../components/ui";
+import { usd, inr, shortDate, thisMonth, monthLabel, shiftMonth, STATUSES, lateInfo } from "../lib/format";
+import { PageHeader, Stat, Loading, ErrorBanner, Empty, StatusBadge, LateTag, useLoad } from "../components/ui";
 
 export default function Dashboard({ go }) {
   const [month, setMonth] = useState(thisMonth());
   const dash = useLoad(() => api.dashboard(month), [month]);
   const data = dash.data;
   const t = data?.totals;
+  // Optional feature: open orders that are late or stuck, most urgent first.
+  const RANK = { late: 0, soon: 1, stuck: 2 };
+  const late = !data?.settings?.features?.late_alerts ? [] : (data.open || [])
+    .map(o => ({ ...o, late: lateInfo(o, data.settings.late_after_days) }))
+    .filter(o => o.late)
+    .sort((a, b) => RANK[a.late.level] - RANK[b.late.level]);
 
   return (
     <>
@@ -28,6 +34,24 @@ export default function Dashboard({ go }) {
       <ErrorBanner error={dash.error} onRetry={dash.reload} />
       {!data ? <Loading text="Loading dashboard… (the server may take up to a minute to wake up)" /> : (
         <>
+          {late.length > 0 && (
+            <section className="panel attention">
+              <div className="panel-heading">
+                <div><h3>Needs attention</h3><p className="muted">{late.length} order{late.length === 1 ? "" : "s"} late or waiting too long</p></div>
+                <button className="link-btn" onClick={() => go("orders")}>Open orders →</button>
+              </div>
+              <ul className="ledger-list">
+                {late.slice(0, 8).map(o => (
+                  <li key={o.id}>
+                    <div><strong>{o.product_name}</strong><span>{[o.ebay_accounts?.name, o.ebay_order_no && `#${o.ebay_order_no}`, o.late.text].filter(Boolean).join(" · ")}</span></div>
+                    <LateTag info={o.late} />
+                  </li>
+                ))}
+              </ul>
+              {late.length > 8 && <p className="muted small-note">…and {late.length - 8} more. Use the "Late" filter on Orders.</p>}
+            </section>
+          )}
+
           <section className="stats-grid">
             <Stat label="Orders this month" value={t.orders} detail={`Sales ${usd(t.sale_usd)}`} icon={ClipboardList} tone="blue" />
             <Stat label="Payout ($)" value={usd(t.net_usd)} detail={`After eBay fees ${usd(t.fee_usd)} · ≈ ${inr(t.net_inr)}`} icon={DollarSign} tone="violet" />

@@ -24,7 +24,7 @@ function check(error, fallback = "Database error.") {
 
 // Copy only allowed fields from the request body.
 // Text: trimmed, empty -> null. Numbers: parsed, empty -> default.
-function pick(body, { text = [], numbers = {}, dates = [], ids = [] }) {
+function pick(body, { text = [], numbers = {}, dates = [], optionalDates = [], ids = [] }) {
   const out = {};
   for (const key of text) {
     if (key in body) {
@@ -43,6 +43,14 @@ function pick(body, { text = [], numbers = {}, dates = [], ids = [] }) {
     if (key in body && body[key]) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(body[key])) throw new HttpError(400, `${key} must be a date.`);
       out[key] = body[key];
+    }
+  }
+  // Like dates, but an empty value clears the date.
+  for (const key of optionalDates) {
+    if (key in body) {
+      if (!body[key]) out[key] = null;
+      else if (!/^\d{4}-\d{2}-\d{2}$/.test(body[key])) throw new HttpError(400, `${key} must be a date.`);
+      else out[key] = body[key];
     }
   }
   for (const key of ids) {

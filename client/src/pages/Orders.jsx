@@ -1,13 +1,17 @@
-import { useMemo, useState } from "react";
-import { Plus, Search, ClipboardList, Pencil, Trash2, Check, Ban, RotateCcw } from "lucide-react";
+import { Fragment, useMemo, useState } from "react";
+import { Plus, Search, ClipboardList, Pencil, Trash2, Check, Ban, RotateCcw, MessageCircle } from "lucide-react";
 import { api } from "../lib/api";
-import { usd, inr, shortDate, today, STATUSES, nextStatus } from "../lib/format";
 import {
-  PageHeader, Modal, Field, StatusBadge, Empty, Loading, ErrorBanner, useLoad, useForm, useSubmit
+  usd, inr, shortDate, today, STATUSES, nextStatus, lateInfo, SPEC_FIELDS, manufacturerMessage, whatsappLink
+} from "../lib/format";
+import {
+  PageHeader, Modal, Field, StatusBadge, LateTag, Empty, Loading, ErrorBanner, useLoad, useForm, useSubmit
 } from "../components/ui";
+import { OrderPhotos, usePhotos, sharePhotos } from "../components/Photos";
 
 const FILTERS = [
   { key: "active", label: "Active" },
+  { key: "late", label: "Late", feature: "late_alerts" },
   { key: "", label: "All" },
   ...STATUSES.map(s => ({ key: s.key, label: s.short })),
   { key: "cancelled", label: "Cancelled" }
@@ -27,10 +31,15 @@ export default function Orders({ go }) {
     ]);
     return { accounts, manufacturers, settings };
   });
+  const settings = lists.data?.settings;
+  const features = settings?.features || {};
+  // "Late" is worked out here from the open orders.
   const orders = useLoad(
-    () => api.orders({ status: filter || undefined, account_id: accountId || undefined, q: query || undefined }),
+    () => api.orders({ status: (filter === "late" ? "active" : filter) || undefined, account_id: accountId || undefined, q: query || undefined }),
     [filter, accountId, query]
   );
+  const lateOf = order => (features.late_alerts ? lateInfo(order, settings.late_after_days) : null);
+  const shown = filter === "late" ? (orders.data || []).filter(lateOf) : orders.data;
 
   function saved(order) {
     setEditing(null);
@@ -59,7 +68,7 @@ export default function Orders({ go }) {
 
       <section className="toolbar">
         <div className="chips">
-          {FILTERS.map(f => (
+          {FILTERS.filter(f => !f.feature || features[f.feature]).map(f => (
             <button key={f.key || "all"} className={`chip ${filter === f.key ? "on" : ""}`} onClick={() => setFilter(f.key)}>
               {f.label}
             </button>
@@ -79,15 +88,16 @@ export default function Orders({ go }) {
       </section>
 
       {orders.loading && !orders.data ? <section className="panel"><Loading /></section> :
-        orders.data?.length ? (
+        shown?.length ? (
           <>
             {/* Phones: one card per order */}
             <ul className="order-cards">
-              {orders.data.map(order => (
+              {shown.map(order => (
                 <li key={order.id}>
                   <button className="order-card" onClick={() => setViewing(order)}>
                     <span className="oc-title">{order.product_name}{order.source === "ebay" && <span className="source-tag">eBay</span>}</span>
                     <StatusBadge status={order.status} />
+                    {lateOf(order) && <span className="oc-late"><LateTag info={lateOf(order)} /></span>}
                     <span className="oc-meta">
                       {[shortDate(order.order_date), order.ebay_accounts?.name, order.ebay_order_no && `#${order.ebay_order_no}`, order.manufacturers?.name]
                         .filter(Boolean).join(" · ")}
@@ -112,7 +122,7 @@ export default function Orders({ go }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {orders.data.map(order => (
+                  {shown.map(order => (
                     <tr key={order.id} onClick={() => setViewing(order)} className="clickable">
                       <td className="nowrap">{shortDate(order.order_date)}</td>
                       <td>
@@ -121,7 +131,7 @@ export default function Orders({ go }) {
                       </td>
                       <td>{order.ebay_accounts?.name}</td>
                       <td>{order.manufacturers?.name || <span className="faint">—</span>}</td>
-                      <td><StatusBadge status={order.status} /></td>
+                      <td><div className="status-cell"><StatusBadge status={order.status} /><LateTag info={lateOf(order)} /></div></td>
                       <td className="num">{usd(order.net_usd)}</td>
                       <td className={`num ${order.profit_inr < 0 ? "neg" : "pos"}`}>{inr(order.profit_inr)}</td>
                     </tr>
@@ -134,7 +144,8 @@ export default function Orders({ go }) {
         ) : (
           <section className="panel">
             <Empty icon={ClipboardList} title="No orders here"
-              text={filter === "active" ? "Orders that are not delivered yet will show here." : "Try another filter."} />
+              text={filter === "active" ? "Orders that are not delivered yet will show here."
+                : filter === "late" ? "Nothing is late right now." : "Try another filter."} />
           </section>
         )}
 
@@ -153,6 +164,7 @@ export default function Orders({ go }) {
       {viewing && (
         <OrderDetail
           order={viewing}
+          settings={settings}
           onClose={() => setViewing(null)}
           onEdit={() => { setEditing(viewing); setViewing(null); }}
           onChanged={order => { setViewing(order); orders.reload(); }}
@@ -180,8 +192,11 @@ function OrderForm({ order, lists, onClose, onSaved }) {
     shipping_inr: order?.shipping_inr ?? "",
     packing_inr: order?.packing_inr ?? "",
     other_inr: order?.other_inr ?? "",
-    notes: order?.notes || ""
+    notes: order?.notes || "",
+    ship_by_date: order?.ship_by_date || "",
+    ...Object.fromEntries(SPEC_FIELDS.map(f => [f.key, order?.[f.key] || ""]))
   });
+  const features = settings.features || {};
   const save = useSubmit();
 
   const preview = useMemo(() => {
@@ -230,7 +245,27 @@ function OrderForm({ order, lists, onClose, onSaved }) {
           <Field label="Customer country">
             <input value={values.customer_country} onChange={set("customer_country")} placeholder="USA" />
           </Field>
+          {features.late_alerts && (
+            <Field label="Ship by" hint="eBay's ship-by date (optional)">
+              <input type="date" value={values.ship_by_date} onChange={set("ship_by_date")} />
+            </Field>
+          )}
         </div>
+
+        {features.jewelry && (
+          <>
+            <h4 className="form-section">Jewelry details <span className="optional">optional</span></h4>
+            <div className="grid-3">
+              {SPEC_FIELDS.map(f => (
+                <Field key={f.key} label={f.label} span={f.span}>
+                  <input value={values[f.key]} onChange={set(f.key)} placeholder={f.placeholder}
+                    list={f.options ? `opts-${f.key}` : undefined} autoComplete="off" />
+                  {f.options && <datalist id={`opts-${f.key}`}>{f.options.map(o => <option key={o} value={o} />)}</datalist>}
+                </Field>
+              ))}
+            </div>
+          </>
+        )}
 
         <h4 className="form-section">eBay money ($)</h4>
         <div className="grid-3">
@@ -282,7 +317,10 @@ function OrderForm({ order, lists, onClose, onSaved }) {
   );
 }
 
-function OrderDetail({ order, onClose, onEdit, onChanged, onDeleted }) {
+function OrderDetail({ order, settings, onClose, onEdit, onChanged, onDeleted }) {
+  const features = settings?.features || {};
+  const photos = usePhotos(order.id, !!features.photos);
+  const late = features.late_alerts ? lateInfo(order, settings.late_after_days) : null;
   const next = nextStatus(order.status);
   const [date, setDate] = useState(today());
   const [courier, setCourier] = useState(order.courier || "");
@@ -302,6 +340,14 @@ function OrderDetail({ order, onClose, onEdit, onChanged, onDeleted }) {
     if (result) onDeleted();
   }
 
+  // WhatsApp the manufacturer what to make; with photos, use the phone's share sheet.
+  async function sendToMaker() {
+    const text = manufacturerMessage(order, { withShipBy: features.late_alerts });
+    const refs = (photos.data || []).filter(p => p.kind === "reference");
+    if (features.photos && refs.length && await sharePhotos(refs, photos.files, text)) return;
+    window.open(whatsappLink(order.manufacturers?.phone, text), "_blank", "noopener");
+  }
+
   const cancelled = order.status === "cancelled";
   const currentIndex = STATUSES.findIndex(s => s.key === order.status);
 
@@ -309,6 +355,7 @@ function OrderDetail({ order, onClose, onEdit, onChanged, onDeleted }) {
     <Modal title={order.product_name} onClose={onClose} wide>
       <div className="detail-head">
         <StatusBadge status={order.status} />
+        <LateTag info={late} long />
         <span className="muted">
           {[order.ebay_accounts?.name, order.ebay_order_no && `#${order.ebay_order_no}`, shortDate(order.order_date)].filter(Boolean).join(" · ")}
         </span>
@@ -370,6 +417,10 @@ function OrderDetail({ order, onClose, onEdit, onChanged, onDeleted }) {
           </dl>
           <dl className="info-list">
             <dt>Manufacturer</dt><dd>{order.manufacturers?.name || "Not assigned"}</dd>
+            {features.late_alerts && order.ship_by_date && <><dt>Ship by</dt><dd>{shortDate(order.ship_by_date)}</dd></>}
+            {features.jewelry && SPEC_FIELDS.filter(f => order[f.key]).map(f => (
+              <Fragment key={f.key}><dt>{f.label}</dt><dd>{order[f.key]}</dd></Fragment>
+            ))}
             <dt>Customer</dt><dd>{[order.customer_name, order.customer_country].filter(Boolean).join(", ") || "—"}</dd>
             {order.buyer_username && <><dt>eBay buyer</dt><dd>{order.buyer_username}</dd></>}
             {order.sku && <><dt>SKU</dt><dd>{order.sku}</dd></>}
@@ -377,8 +428,15 @@ function OrderDetail({ order, onClose, onEdit, onChanged, onDeleted }) {
             {order.source === "ebay" && <><dt>Source</dt><dd>Imported from eBay{order.ebay_synced_at ? ` · ${shortDate(order.ebay_synced_at)}` : ""}</dd></>}
             {order.notes && <><dt>Notes</dt><dd>{order.notes}</dd></>}
           </dl>
+          {features.jewelry && order.manufacturer_id && (
+            <button type="button" className="wa-btn" onClick={sendToMaker}>
+              <MessageCircle size={16} /> Send details to {order.manufacturers?.name || "manufacturer"}
+            </button>
+          )}
         </section>
       </div>
+
+      {features.photos && <OrderPhotos orderId={order.id} photos={photos} />}
 
       <ErrorBanner error={action.error} />
       <div className="form-actions spread">

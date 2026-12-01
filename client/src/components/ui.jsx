@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { X, Loader2, Inbox } from "lucide-react";
+import { X, Loader2, Inbox, AlertTriangle, Clock } from "lucide-react";
 import { errorMessage } from "../lib/api";
 import { statusInfo } from "../lib/format";
 
@@ -83,6 +83,27 @@ export function Field({ label, hint, children, span }) {
 export function StatusBadge({ status }) {
   const info = statusInfo(status);
   return <span className={`status-badge s-${status}`}>{info.short}</span>;
+}
+
+// Late-order tag (optional feature). `info` comes from lateInfo().
+export function LateTag({ info, long }) {
+  if (!info) return null;
+  const Icon = info.level === "soon" ? Clock : AlertTriangle;
+  return (
+    <span className={`late-tag ${info.level}`} title={info.text}>
+      <Icon size={12} /> {long ? info.text : info.short}
+    </span>
+  );
+}
+
+// On/off switch.
+export function Switch({ checked, onChange, disabled, label }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} aria-label={label}
+      className={`switch ${checked ? "on" : ""}`} disabled={disabled} onClick={() => onChange(!checked)}>
+      <span className="switch-knob" />
+    </button>
+  );
 }
 
 export function Empty({ icon: Icon = Inbox, title, text, children }) {

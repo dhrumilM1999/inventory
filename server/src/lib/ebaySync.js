@@ -35,6 +35,10 @@ function mapOrder(order, transactions) {
   if (transactions?.length) ({ fees: fee, refunds } = feesFromTransactions(transactions));
 
   const shipTo = order.fulfillmentStartInstructions?.[0]?.shippingStep?.shipTo;
+  // Earliest ship-by date across the items (eBay's handling-time deadline).
+  const shipBy = items
+    .map(i => i.lineItemFulfillmentInstructions?.shipByDate)
+    .filter(Boolean).sort()[0];
   const title = items
     .map(i => `${i.title}${Number(i.quantity) > 1 ? ` ×${i.quantity}` : ""}`)
     .join("; ") || "eBay order";
@@ -54,6 +58,7 @@ function mapOrder(order, transactions) {
     title: title.slice(0, 300),
     orderDate: (order.creationDate || new Date().toISOString()).slice(0, 10),
     createdAt: order.creationDate || new Date().toISOString(),
+    shipByDate: shipBy ? shipBy.slice(0, 10) : null,
     currency,
     cancelled: order.cancelStatus?.cancelState === "CANCELED",
     fulfilled: order.orderFulfillmentStatus === "FULFILLED"
@@ -90,7 +95,7 @@ async function syncAccount(userId, account) {
   const ids = orders.map(o => o.orderId);
   const existing = new Map();
   if (ids.length) {
-    const { data, error } = await db.from("orders").select("id, ebay_order_id, status, account_id")
+    const { data, error } = await db.from("orders").select("id, ebay_order_id, status, account_id, ship_by_date")
       .eq("user_id", userId).in("ebay_order_id", ids);
     check(error);
     for (const row of data) existing.set(row.ebay_order_id, row);
@@ -121,6 +126,7 @@ async function syncAccount(userId, account) {
         source: "ebay",
         product_name: mapped.title,
         order_date: mapped.orderDate,
+        ship_by_date: mapped.shipByDate,
         usd_inr_rate: rate,
         status,
         received_at: mapped.createdAt,
@@ -136,6 +142,8 @@ async function syncAccount(userId, account) {
       const { error } = await db.from("orders").update({
         ...mapped.fields,
         ...statusUpdate(row.status, mapped, now),
+        // Fill the ship-by date once; a date you typed yourself is kept.
+        ...(!row.ship_by_date && mapped.shipByDate ? { ship_by_date: mapped.shipByDate } : {}),
         ebay_synced_at: now,
         updated_at: now
       }).eq("id", row.id).eq("user_id", userId);

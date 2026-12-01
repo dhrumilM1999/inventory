@@ -4,6 +4,7 @@ const { asyncRoute, check, pick, required, HttpError } = require("../lib/http");
 const { STATUSES, orderMoney } = require("../lib/calc");
 const { getSettings } = require("./settings");
 const { logActivity, diff, idNamers } = require("../lib/activity");
+const { photoPaths, removeFiles } = require("./photos");
 
 const STATUS_LABELS = {
   received: "Order received", with_manufacturer: "With manufacturer", ready: "Product ready",
@@ -13,15 +14,19 @@ const STATUS_LABELS = {
 const router = express.Router();
 
 const FIELDS = {
-  text: ["ebay_order_no", "product_name", "customer_name", "customer_country", "courier", "tracking_no", "notes"],
+  text: [
+    "ebay_order_no", "product_name", "customer_name", "customer_country", "courier", "tracking_no", "notes",
+    "metal", "carat", "shape", "ring_size", "stone"
+  ],
   numbers: {
     sale_usd: 0, fee_usd: 0, usd_inr_rate: null,
     making_inr: 0, shipping_inr: 0, packing_inr: 0, other_inr: 0
   },
   dates: ["order_date"],
+  optionalDates: ["ship_by_date"],
   ids: ["account_id", "manufacturer_id"]
 };
-const SELECT = "*, ebay_accounts(name), manufacturers(name)";
+const SELECT = "*, ebay_accounts(name), manufacturers(name, phone)";
 
 const withMoney = order => ({ ...order, ...orderMoney(order) });
 
@@ -148,9 +153,12 @@ router.patch("/:id/status", asyncRoute(async (req, res) => {
 router.delete("/:id", asyncRoute(async (req, res) => {
   const { data: before } = await db.from("orders").select("product_name, ebay_order_no")
     .eq("id", req.params.id).eq("user_id", req.user.id).maybeSingle();
+  // Photo rows go with the order (cascade); read their files first, then remove them.
+  const paths = before ? await photoPaths(req.user.id, req.params.id) : [];
   const { error } = await db.from("orders").delete()
     .eq("id", req.params.id).eq("user_id", req.user.id);
   check(error);
+  await removeFiles(paths);
   if (before) {
     await logActivity(req, {
       action: "delete", entity: "order", entityId: req.params.id,

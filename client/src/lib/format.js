@@ -53,3 +53,54 @@ export function whatsappLink(phone, text) {
   if (digits.length === 10) digits = `91${digits}`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
+
+// ---- Optional feature: late order alerts --------------------------------
+const DAY = 864e5;
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// Why an open order needs attention, or null.
+// late  – eBay ship-by date has passed
+// soon  – ship-by date is today or within 2 days
+// stuck – sitting at the same step for `lateAfterDays` days or more
+export function lateInfo(order, lateAfterDays = 7) {
+  if (!order || ["shipped", "delivered", "cancelled"].includes(order.status)) return null;
+  if (order.ship_by_date) {
+    const left = Math.round((new Date(`${order.ship_by_date}T12:00:00`) - new Date(`${today()}T12:00:00`)) / DAY);
+    if (left < 0) return { level: "late", short: `Ship-by passed ${-left}d`, text: `Ship-by date ${shortDate(order.ship_by_date)} passed ${plural(-left, "day")} ago` };
+    if (left <= 2) return { level: "soon", short: left === 0 ? "Ship today" : `Ship in ${left}d`, text: `Must ship by ${shortDate(order.ship_by_date)}` };
+  }
+  const since = order[`${order.status}_at`] || order.received_at;
+  if (since) {
+    const days = Math.floor((Date.now() - new Date(since)) / DAY);
+    if (days >= lateAfterDays) {
+      const step = statusInfo(order.status);
+      return { level: "stuck", short: `${days}d ${step.short.toLowerCase()}`, text: `${step.label} for ${plural(days, "day")}` };
+    }
+  }
+  return null;
+}
+
+// ---- Optional feature: jewelry details ----------------------------------
+export const SPEC_FIELDS = [
+  { key: "metal", label: "Metal", placeholder: "14k White gold", options: ["10k Yellow gold", "10k White gold", "14k Yellow gold", "14k White gold", "14k Rose gold", "18k Yellow gold", "18k White gold", "18k Rose gold", "Platinum", "925 Silver"] },
+  { key: "carat", label: "Carat", placeholder: "4 ct" },
+  { key: "shape", label: "Shape", placeholder: "Round", options: ["Round", "Oval", "Princess", "Cushion", "Emerald", "Pear", "Marquise", "Radiant", "Asscher", "Heart"] },
+  { key: "ring_size", label: "Ring size", placeholder: "US 7" },
+  { key: "stone", label: "Stone / quality", placeholder: "Lab diamond, F VS1", span: 2 }
+];
+
+export const specsLine = order =>
+  SPEC_FIELDS.map(f => order?.[f.key]).filter(Boolean).join(" · ");
+
+// WhatsApp text for the manufacturer: what to make (no prices, no customer details).
+export function manufacturerMessage(order, { withShipBy } = {}) {
+  const lines = [
+    `Hello ${order.manufacturers?.name || ""},`.replace(" ,", ","),
+    "",
+    `New work: ${order.product_name}`
+  ];
+  if (order.ebay_order_no) lines.push(`Order: #${order.ebay_order_no}`);
+  for (const f of SPEC_FIELDS) if (order[f.key]) lines.push(`${f.label}: ${order[f.key]}`);
+  if (withShipBy && order.ship_by_date) lines.push(`Needed before: ${shortDate(order.ship_by_date)}`);
+  return lines.join("\n");
+}
