@@ -3,6 +3,7 @@ const { supabaseAdmin: db } = require("../config/supabase");
 const ebay = require("./ebay");
 const { round2, num, STATUSES } = require("./calc");
 const { check } = require("./http");
+const { getSettings } = require("../routes/settings");
 
 const FIRST_SYNC_DAYS = 90;
 const OVERLAP_DAYS = 2; // re-read recently changed orders to catch updates
@@ -52,8 +53,9 @@ function mapOrder(order, transactions) {
       customer_name: shipTo?.fullName || null,
       customer_country: shipTo?.contactAddress?.countryCode || null,
       buyer_username: order.buyer?.username || null,
-      sale_usd: Math.max(0, round2(total - tax - refunds)),
-      fee_usd: Math.max(0, round2(fee))
+      sale_usd: Math.max(0, round2(total - tax)),
+      fee_usd: Math.max(0, round2(fee)),
+      refund_usd: Math.max(0, round2(refunds))
     },
     title: title.slice(0, 300),
     orderDate: (order.creationDate || new Date().toISOString()).slice(0, 10),
@@ -87,10 +89,8 @@ async function syncAccount(userId, account) {
   const token = await ebay.accessTokenFor(account);
   const orders = await ebay.getOrdersSince(token, since.toISOString());
 
-  const { data: settings, error: settingsError } = await db.from("settings")
-    .select("usd_inr_rate").eq("user_id", userId).maybeSingle();
-  check(settingsError);
-  const rate = num(settings?.usd_inr_rate) || 85;
+  // getSettings also refreshes the automatic rate when that feature is on.
+  const rate = num((await getSettings(userId)).usd_inr_rate) || 85;
 
   const ids = orders.map(o => o.orderId);
   const existing = new Map();

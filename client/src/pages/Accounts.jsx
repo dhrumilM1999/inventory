@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Plus, Store, Pencil, Trash2, MessageCircle, ChevronLeft, ChevronRight, RefreshCw, Link2, Unlink } from "lucide-react";
 import { api } from "../lib/api";
 import { usd, inr, shortDate, thisMonth, monthLabel, shiftMonth, whatsappLink } from "../lib/format";
+import { SettlementModal, balanceText } from "../components/Settlement";
+import { HandCoins } from "lucide-react";
 import {
   PageHeader, Modal, Field, Empty, Loading, ErrorBanner, StatusBadge, useLoad, useForm, useSubmit, pressable
 } from "../components/ui";
@@ -19,6 +21,7 @@ export function accountMessage(report) {
     `Orders: ${totals.orders}`,
     `Sales: ${usd(totals.sale_usd)}`,
     `eBay fees: ${usd(totals.fee_usd)}`,
+    ...(totals.refund_usd ? [`Refunds: ${usd(totals.refund_usd)}`] : []),
     `Payout: ${usd(totals.net_usd)}`,
     "",
     "Expenses:",
@@ -26,6 +29,7 @@ export function accountMessage(report) {
     `Shipping: ${inr(totals.shipping_inr)}`,
     `Packing: ${inr(totals.packing_inr)}`
   ];
+  if (totals.return_inr) lines.push(`Returns: ${inr(totals.return_inr)}`);
   if (totals.other_inr) lines.push(`Other: ${inr(totals.other_inr)}`);
   lines.push(`Total expenses: ${inr(totals.cost_inr)}`);
   if (active.length) {
@@ -114,8 +118,11 @@ function EbayControls({ account, configured, onChanged }) {
   );
 }
 
-export default function Accounts() {
+export default function Accounts({ settings }) {
   const list = useLoad(() => api.accounts());
+  const settle = !!settings?.features?.settlement;
+  const balances = useLoad(() => (settle ? api.settlementSummary() : Promise.resolve({})), [settle]);
+  const [settling, setSettling] = useState(null);
   const status = useLoad(() => api.ebayStatus());
   const [editing, setEditing] = useState(null);
   const [open, setOpen] = useState(null);
@@ -142,6 +149,12 @@ export default function Accounts() {
                   <Store size={18} className="faint" />
                 </div>
                 <EbayControls account={a} configured={configured} onChanged={list.reload} />
+                {settle && (
+                  <div className="settle-line" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+                    <span className={(balances.data?.[a.id]?.due_inr || 0) > 0 ? "due" : ""}>{balanceText(balances.data?.[a.id]?.due_inr || 0)}</span>
+                    <button className="ghost-btn" onClick={() => setSettling(a)}><HandCoins size={15} /> Settlement</button>
+                  </div>
+                )}
                 <p className="muted card-foot">Tap the card for the monthly report and WhatsApp.</p>
               </article>
             ))}
@@ -154,6 +167,9 @@ export default function Accounts() {
           </section>
         )}
 
+      {settling && (
+        <SettlementModal account={settling} onClose={() => setSettling(null)} onChanged={balances.reload} />
+      )}
       {editing && (
         <AccountForm
           account={editing === "new" ? null : editing}

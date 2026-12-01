@@ -11,6 +11,8 @@ const LABELS = {
   status: "Status", courier: "Courier", tracking_no: "Tracking no.", notes: "Notes",
   amount_inr: "Amount (₹)", paid_on: "Paid on", mode: "Mode", note: "Note",
   ship_by_date: "Ship-by date", metal: "Metal", carat: "Carat", shape: "Shape", ring_size: "Ring size", stone: "Stone",
+  refund_usd: "Refund ($)", return_inr: "Return cost (₹)", rate_cut_pct: "Rate cut (%)", on_date: "Date",
+  settlement: "Holder settlement", refunds: "Refunds & returns", reports: "Reports", auto_rate: "Automatic $→₹ rate",
   late_after_days: "Late after (days)", late_alerts: "Late order alerts", photos: "Order photos", jewelry: "Jewelry details"
 };
 

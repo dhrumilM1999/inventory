@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  CheckCircle2, ClipboardList, Factory, LayoutDashboard, LogOut, Settings as SettingsIcon, ShieldCheck, Store
+  BarChart3, CheckCircle2, ClipboardList, Factory, LayoutDashboard, LogOut, Settings as SettingsIcon, ShieldCheck, Store
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 import { Logo, LogoMark, PipelineArt } from "./components/Logo";
@@ -9,6 +9,7 @@ import Orders from "./pages/Orders";
 import Manufacturers from "./pages/Manufacturers";
 import Accounts from "./pages/Accounts";
 import Settings from "./pages/Settings";
+import Reports from "./pages/Reports";
 import SharedActivityLog from "./pages/ActivityLog";
 import { api } from "./lib/api";
 
@@ -17,6 +18,7 @@ const PAGES = [
   { key: "orders", label: "Orders", short: "Orders", icon: ClipboardList, component: Orders },
   { key: "manufacturers", label: "Manufacturers", short: "Khata", icon: Factory, component: Manufacturers },
   { key: "accounts", label: "eBay accounts", short: "Accounts", icon: Store, component: Accounts },
+  { key: "reports", label: "Reports", short: "Reports", icon: BarChart3, component: Reports, feature: "reports" },
   { key: "settings", label: "Settings", short: "Settings", icon: SettingsIcon, component: Settings }
 ];
 
@@ -119,7 +121,11 @@ function Shell({ session, onLogout }) {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const current = PAGES.find(p => p.key === page);
+  // Settings decide which optional pages show; Settings page passes changes back.
+  const [settings, setSettings] = useState(null);
+  useEffect(() => { api.settings().then(setSettings).catch(() => {}); }, []);
+  const pages = PAGES.filter(p => !p.feature || settings?.features?.[p.feature]);
+  const current = pages.find(p => p.key === page) || (settings ? PAGES[0] : PAGES.find(p => p.key === page));
   useEffect(() => { document.title = `${current.label} · Stockwise`; }, [current]);
 
   const go = key => { window.location.hash = key; };
@@ -139,9 +145,9 @@ function Shell({ session, onLogout }) {
         <Logo />
         <div className="nav-label">WORKSPACE</div>
         <nav>
-          {PAGES.map(({ key, label, icon: Icon }) => (
-            <a key={key} href={`#${key}`} className={`nav-item ${page === key ? "active" : ""}`}
-              aria-current={page === key ? "page" : undefined}>
+          {pages.map(({ key, label, icon: Icon }) => (
+            <a key={key} href={`#${key}`} className={`nav-item ${current.key === key ? "active" : ""}`}
+              aria-current={current.key === key ? "page" : undefined}>
               <Icon size={18} /> <span>{label}</span>
             </a>
           ))}
@@ -157,14 +163,14 @@ function Shell({ session, onLogout }) {
       </aside>
 
       <main className="main-area" id="main">
-        <Current key={page} go={go} />
+        <Current key={current.key} go={go} settings={settings} onSettings={setSettings} />
       </main>
 
       {/* Phones & tablets: bottom navigation */}
       <nav className="bottom-nav" aria-label="Main navigation">
-        {PAGES.map(({ key, label, short, icon: Icon }) => (
-          <a key={key} href={`#${key}`} className={page === key ? "active" : ""}
-            aria-current={page === key ? "page" : undefined} aria-label={label}>
+        {pages.map(({ key, label, short, icon: Icon }) => (
+          <a key={key} href={`#${key}`} className={current.key === key ? "active" : ""}
+            aria-current={current.key === key ? "page" : undefined} aria-label={label}>
             <span className="nav-ico"><Icon size={20} /></span>
             <span>{short}</span>
           </a>

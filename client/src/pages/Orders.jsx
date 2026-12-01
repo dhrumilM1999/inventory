@@ -194,6 +194,8 @@ function OrderForm({ order, lists, onClose, onSaved }) {
     other_inr: order?.other_inr ?? "",
     notes: order?.notes || "",
     ship_by_date: order?.ship_by_date || "",
+    refund_usd: order?.refund_usd ? order.refund_usd : "",
+    return_inr: order?.return_inr ? order.return_inr : "",
     ...Object.fromEntries(SPEC_FIELDS.map(f => [f.key, order?.[f.key] || ""]))
   });
   const features = settings.features || {};
@@ -201,9 +203,9 @@ function OrderForm({ order, lists, onClose, onSaved }) {
 
   const preview = useMemo(() => {
     const n = key => Number(values[key] || 0);
-    const netUsd = n("sale_usd") - n("fee_usd");
+    const netUsd = n("sale_usd") - n("fee_usd") - n("refund_usd");
     const netInr = netUsd * n("usd_inr_rate");
-    const cost = n("making_inr") + n("shipping_inr") + n("packing_inr") + n("other_inr");
+    const cost = n("making_inr") + n("shipping_inr") + n("packing_inr") + n("other_inr") + n("return_inr");
     return { netUsd, netInr, cost, profit: netInr - cost };
   }, [values]);
 
@@ -278,6 +280,11 @@ function OrderForm({ order, lists, onClose, onSaved }) {
           <Field label="$ → ₹ rate" hint="Default comes from Settings">
             <input type="number" step="0.0001" min="0.0001" value={values.usd_inr_rate} onChange={set("usd_inr_rate")} required />
           </Field>
+          {(features.refunds || Number(values.refund_usd) > 0) && (
+            <Field label="Refund to buyer ($)" hint="Full or partial refund (optional)">
+              <input type="number" step="0.01" min="0" value={values.refund_usd} onChange={set("refund_usd")} placeholder="0" />
+            </Field>
+          )}
         </div>
 
         <h4 className="form-section">Your costs (₹)</h4>
@@ -294,6 +301,11 @@ function OrderForm({ order, lists, onClose, onSaved }) {
           <Field label="Other">
             <input type="number" step="0.01" min="0" value={values.other_inr} onChange={set("other_inr")} />
           </Field>
+          {(features.refunds || Number(values.return_inr) > 0) && (
+            <Field label="Return cost" hint="Return shipping, repair… (optional)">
+              <input type="number" step="0.01" min="0" value={values.return_inr} onChange={set("return_inr")} placeholder="0" />
+            </Field>
+          )}
         </div>
 
         <Field label="Notes">
@@ -407,12 +419,14 @@ function OrderDetail({ order, settings, onClose, onEdit, onChanged, onDeleted })
           <dl className="money-list">
             <dt>Sale price</dt><dd>{usd(order.sale_usd)}</dd>
             <dt>eBay fees</dt><dd>− {usd(order.fee_usd)}</dd>
+            {Number(order.refund_usd) > 0 && <><dt>Refund to buyer</dt><dd>− {usd(order.refund_usd)}</dd></>}
             <dt className="strong">Payout</dt><dd className="strong">{usd(order.net_usd)}</dd>
             <dt>In ₹ (rate {Number(order.usd_inr_rate)})</dt><dd>{inr(order.net_inr)}</dd>
             <dt>Making charge</dt><dd>− {inr(order.making_inr)}</dd>
             <dt>Shipping</dt><dd>− {inr(order.shipping_inr)}</dd>
             <dt>Packing</dt><dd>− {inr(order.packing_inr)}</dd>
             <dt>Other</dt><dd>− {inr(order.other_inr)}</dd>
+            {Number(order.return_inr) > 0 && <><dt>Return cost</dt><dd>− {inr(order.return_inr)}</dd></>}
             <dt className="strong">Profit</dt><dd className={`strong ${order.profit_inr < 0 ? "neg" : "pos"}`}>{inr(order.profit_inr)}</dd>
           </dl>
           <dl className="info-list">

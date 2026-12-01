@@ -20,7 +20,8 @@ const FIELDS = {
   ],
   numbers: {
     sale_usd: 0, fee_usd: 0, usd_inr_rate: null,
-    making_inr: 0, shipping_inr: 0, packing_inr: 0, other_inr: 0
+    making_inr: 0, shipping_inr: 0, packing_inr: 0, other_inr: 0,
+    refund_usd: 0, return_inr: 0
   },
   dates: ["order_date"],
   optionalDates: ["ship_by_date"],

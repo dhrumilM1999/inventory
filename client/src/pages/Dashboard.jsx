@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  ChevronLeft, ChevronRight, ClipboardList, DollarSign, IndianRupee, TrendingUp, Wallet, RefreshCw
+  ChevronLeft, ChevronRight, ClipboardList, DollarSign, HandCoins, IndianRupee, TrendingUp, Wallet, RefreshCw
 } from "lucide-react";
 import { api } from "../lib/api";
 import { usd, inr, shortDate, thisMonth, monthLabel, shiftMonth, STATUSES, lateInfo } from "../lib/format";
@@ -93,7 +93,20 @@ export default function Dashboard({ go }) {
               </div>
               <div className="big-number due"><Wallet size={20} /> {inr(data.manufacturerDue)}</div>
 
-              <div className="panel-heading spaced"><div><h3>By eBay account</h3><p className="muted">{monthLabel(month)}</p></div></div>
+              {data.holderDue != null && (
+                <>
+                  <div className="panel-heading spaced">
+                    <div><h3>Account holders</h3><p className="muted">{data.holderDue >= 0 ? "Still to send you (all accounts)" : "You owe holders (all accounts)"}</p></div>
+                    <button className="link-btn" onClick={() => go("accounts")}>Settle →</button>
+                  </div>
+                  <div className={`big-number ${data.holderDue > 0 ? "due" : ""}`}><HandCoins size={20} /> {inr(Math.abs(data.holderDue))}</div>
+                </>
+              )}
+
+              <div className="panel-heading spaced">
+                <div><h3>By eBay account</h3><p className="muted">{monthLabel(month)}</p></div>
+                {data.settings?.features?.reports && <button className="link-btn" onClick={() => go("reports")}>Reports →</button>}
+              </div>
               {data.accounts.length ? (
                 <table className="table compact">
                   <thead><tr><th>Account</th><th className="num">Orders</th><th className="num">Payout</th><th className="num">Profit</th></tr></thead>

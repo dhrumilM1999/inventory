@@ -4,6 +4,7 @@ const { asyncRoute, check } = require("../lib/http");
 const { STATUSES, summarize, monthRange, round2 } = require("../lib/calc");
 const { balances } = require("./manufacturers");
 const { getSettings } = require("./settings");
+const { holderBalances } = require("./accounts");
 
 const router = express.Router();
 
@@ -51,6 +52,9 @@ router.get("/", asyncRoute(async (req, res) => {
     manufacturerDue: dueTotal,
     recent: recentResult.data,
     open: settings.features.late_alerts ? pipelineResult.data : [],
+    holderDue: settings.features.settlement
+      ? round2(Object.values(await holderBalances(userId)).reduce((sum, b) => sum + b.due_inr, 0))
+      : null,
     settings
   });
 }));

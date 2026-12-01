@@ -4,7 +4,8 @@ const { requireAuth } = require("./middleware/requireAuth");
 const dashboardRoutes = require("./routes/dashboard");
 const orderRoutes = require("./routes/orders");
 const { router: photoRoutes } = require("./routes/photos");
-const accountRoutes = require("./routes/accounts");
+const { router: accountRoutes } = require("./routes/accounts");
+const reportRoutes = require("./routes/reports");
 const { router: manufacturerRoutes } = require("./routes/manufacturers");
 const { router: settingsRoutes } = require("./routes/settings");
 const { router: ebayRoutes, publicRouter: ebayPublicRoutes } = require("./routes/ebay");
@@ -50,6 +51,7 @@ app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/orders/:orderId/photos", photoRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/accounts", accountRoutes);
+app.use("/api/reports", reportRoutes);
 app.use("/api/manufacturers", manufacturerRoutes);
 app.use("/api/settings", settingsRoutes);
 

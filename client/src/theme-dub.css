@@ -191,3 +191,35 @@ body:has(.auth-shell){background:#fff}
   .photo-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
 }
 .wa-btn{border:0;cursor:pointer}
+
+/* ---- Money features ----------------------------------------------------- */
+.feature-group + .feature-group{margin-top:18px}
+.feature-group .form-section{margin:14px 0 0}
+.settle-line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:12px;padding-top:12px;font-size:13px;font-weight:500}
+.settle-line .due{color:var(--amber)}
+.year-select{height:38px;border:1px solid var(--line);border-radius:var(--radius-btn);background:#fff;padding:0 10px;font:500 14px var(--font);color:var(--ink)}
+.report-actions{margin-bottom:14px}
+.panel-heading.padded{padding:14px 16px 4px}
+.table tfoot td{font-weight:600;border-top:1px solid var(--line);background:var(--mist)}
+.table tr.faint-row td{color:var(--faint)}
+
+/* Profit chart: one series, recessive grid, hover tooltip */
+.chart-wrap{position:relative;margin-top:8px}
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.chart .grid{stroke:#f0f0f0;stroke-width:1}
+.chart .axis-zero{stroke:#d4d4d4;stroke-width:1}
+.chart .tick{font:11px var(--font);fill:var(--muted)}
+.chart .bar{fill:var(--brand);transition:opacity .12s}
+.chart .bar.dim{opacity:.35}
+.chart-tip{position:absolute;top:0;transform:translateX(-50%);background:#fff;border:1px solid var(--line);border-radius:var(--radius-btn);padding:8px 10px;font-size:12px;display:flex;flex-direction:column;gap:2px;pointer-events:none;box-shadow:0 4px 14px #0000001a;white-space:nowrap;z-index:2}
+.chart-tip span{color:var(--muted)}.chart-tip b{color:var(--ink)}
+
+@media print{
+  .sidebar,.app-bar,.bottom-nav,.fab,.no-print,.report-actions,.refresh-btn{display:none!important}
+  .main-area{margin:0!important;padding:0!important}
+  body{background:#fff}
+  .panel{break-inside:avoid}
+}
+.bottom-nav{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.panel.report-table{padding:0;overflow:hidden}.report-table .table-wrap{overflow-x:auto}
+.modal .big-number{margin:6px 0 4px;font-size:22px}

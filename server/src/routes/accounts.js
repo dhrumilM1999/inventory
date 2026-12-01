@@ -1,7 +1,7 @@
 const express = require("express");
 const { supabaseAdmin: db } = require("../config/supabase");
 const { asyncRoute, check, pick, required, HttpError } = require("../lib/http");
-const { summarize, orderMoney, monthRange } = require("../lib/calc");
+const { summarize, orderMoney, monthRange, num, round2 } = require("../lib/calc");
 const { logActivity, diff } = require("../lib/activity");
 
 const router = express.Router();
@@ -75,4 +75,90 @@ router.get("/:id/report", asyncRoute(async (req, res) => {
   });
 }));
 
-module.exports = router;
+// ---- Holder settlement (optional feature) -----------------------------------
+// Payout lands in the holder's bank. Balance the holder still has to send you:
+//   payout in ₹ (all non-cancelled orders, at each order's rate)
+//   - money they sent you - money they kept (their share) + money you sent them
+const ENTRY_TYPES = { received: "Holder sent you", paid: "You paid holder", kept: "Holder kept" };
+
+async function holderBalances(userId) {
+  const [ordersResult, entriesResult] = await Promise.all([
+    db.from("orders").select("account_id, sale_usd, fee_usd, refund_usd, usd_inr_rate, status")
+      .eq("user_id", userId).neq("status", "cancelled"),
+    db.from("account_settlements").select("account_id, type, amount_inr").eq("user_id", userId)
+  ]);
+  check(ordersResult.error);
+  check(entriesResult.error);
+  const map = {};
+  const entry = id => (map[id] ||= { orders: 0, payout_inr: 0, received_inr: 0, paid_inr: 0, kept_inr: 0, due_inr: 0 });
+  for (const order of ordersResult.data) {
+    const item = entry(order.account_id);
+    item.orders += 1;
+    item.payout_inr += orderMoney(order).net_inr;
+  }
+  for (const e of entriesResult.data) entry(e.account_id)[`${e.type}_inr`] += num(e.amount_inr);
+  for (const item of Object.values(map)) {
+    for (const key of ["payout_inr", "received_inr", "paid_inr", "kept_inr"]) item[key] = round2(item[key]);
+    item.due_inr = round2(item.payout_inr - item.received_inr - item.kept_inr + item.paid_inr);
+  }
+  return map;
+}
+const EMPTY_BALANCE = { orders: 0, payout_inr: 0, received_inr: 0, paid_inr: 0, kept_inr: 0, due_inr: 0 };
+
+async function ownedAccount(userId, id) {
+  const { data, error } = await db.from("ebay_accounts").select(COLS).eq("id", id).eq("user_id", userId).maybeSingle();
+  check(error);
+  if (!data) throw new HttpError(404, "Account not found.");
+  return data;
+}
+
+async function settlement(userId, account) {
+  const [balances, entries] = await Promise.all([
+    holderBalances(userId),
+    db.from("account_settlements").select("id, type, amount_inr, on_date, note, created_at")
+      .eq("user_id", userId).eq("account_id", account.id)
+      .order("on_date", { ascending: false }).order("created_at", { ascending: false })
+  ]);
+  check(entries.error);
+  return { account, totals: balances[account.id] || EMPTY_BALANCE, entries: entries.data };
+}
+
+router.get("/settlements/summary", asyncRoute(async (req, res) => {
+  res.json(await holderBalances(req.user.id));
+}));
+
+router.get("/:id/settlement", asyncRoute(async (req, res) => {
+  res.json(await settlement(req.user.id, await ownedAccount(req.user.id, req.params.id)));
+}));
+
+router.post("/:id/settlement", asyncRoute(async (req, res) => {
+  const account = await ownedAccount(req.user.id, req.params.id);
+  const type = req.body.type;
+  if (!ENTRY_TYPES[type]) throw new HttpError(400, "Choose what kind of entry this is.");
+  const row = pick(req.body, { numbers: { amount_inr: null }, dates: ["on_date"], text: ["note"] });
+  if (!(row.amount_inr > 0)) throw new HttpError(400, "Amount must be above 0.");
+  const { error } = await db.from("account_settlements")
+    .insert({ ...row, type, account_id: account.id, user_id: req.user.id });
+  check(error);
+  await logActivity(req, {
+    action: "create", entity: "account", entityId: account.id,
+    summary: `Settlement "${account.name}": ${ENTRY_TYPES[type]} ₹${row.amount_inr}${row.note ? ` (${row.note})` : ""}`
+  });
+  res.status(201).json(await settlement(req.user.id, account));
+}));
+
+router.delete("/:id/settlement/:entryId", asyncRoute(async (req, res) => {
+  const account = await ownedAccount(req.user.id, req.params.id);
+  const { data: entry, error } = await db.from("account_settlements").delete()
+    .eq("id", req.params.entryId).eq("account_id", account.id).eq("user_id", req.user.id)
+    .select("type, amount_inr").maybeSingle();
+  check(error);
+  if (!entry) throw new HttpError(404, "Entry not found.");
+  await logActivity(req, {
+    action: "delete", entity: "account", entityId: account.id,
+    summary: `Settlement "${account.name}": removed ${ENTRY_TYPES[entry.type]} ₹${entry.amount_inr}`
+  });
+  res.json(await settlement(req.user.id, account));
+}));
+
+module.exports = { router, holderBalances };

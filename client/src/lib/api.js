@@ -43,6 +43,12 @@ export const api = {
   updateAccount: (id, body) => put(`/accounts/${id}`, body),
   deleteAccount: id => del(`/accounts/${id}`),
   accountReport: (id, month) => get(`/accounts/${id}/report`, { month }),
+  settlementSummary: () => get("/accounts/settlements/summary"),
+  settlement: id => get(`/accounts/${id}/settlement`),
+  addSettlement: (id, body) => post(`/accounts/${id}/settlement`, body),
+  deleteSettlement: (id, entryId) => del(`/accounts/${id}/settlement/${entryId}`),
+
+  reports: year => get("/reports", { year }),
 
   manufacturers: () => get("/manufacturers"),
   createManufacturer: body => post("/manufacturers", body),
