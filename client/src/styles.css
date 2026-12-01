@@ -245,6 +245,10 @@ h1{font-size:22px;margin-bottom:0}h2{font-size:20px;margin-bottom:6px}h3{font-si
 .switch-mode{text-align:center;font-size:13px;color:#7b879b;margin:20px 0 0}
 .switch-mode button{border:0;background:none;color:var(--brand);font-weight:700;padding:6px 2px}
 .secure-note{display:flex;align-items:center;justify-content:center;gap:7px;color:#9aa4b5;font-size:12px;margin-top:18px}
+.legal-links{text-align:center;font-size:12px;margin:14px 0 0}
+.legal-links a{color:var(--muted);text-decoration:none;padding:6px}
+.legal-links a:hover{color:var(--brand);text-decoration:underline}
+.panel.narrow .ghost-btn{text-decoration:none;margin-top:4px}
 .boot{min-height:100dvh;display:grid;place-items:center;align-content:center;gap:14px;color:#718099;font-size:14px}
 
 /* =================== Large phones (600+) =================== */

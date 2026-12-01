@@ -93,6 +93,7 @@ function Login({ onLogin }) {
             </button>
           </p>
           <div className="secure-note"><ShieldCheck size={15} /> Secure email authentication</div>
+          <p className="legal-links"><a href="/privacy.html">Privacy policy</a></p>
         </section>
       </main>
     </div>
@@ -146,6 +147,7 @@ function Shell({ session, onLogout }) {
             <div className="user-info"><strong title={email}>{email}</strong><span>Signed in</span></div>
           </div>
           <button className="logout-btn" onClick={onLogout}><LogOut size={17} /> <span>Sign out</span></button>
+          <p className="legal-links"><a href="/privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
         </div>
       </aside>
 

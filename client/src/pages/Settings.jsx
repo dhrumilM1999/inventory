@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ExternalLink, ShieldCheck } from "lucide-react";
 import { api } from "../lib/api";
 import { PageHeader, Field, Loading, ErrorBanner, useLoad, useSubmit } from "../components/ui";
 
@@ -37,6 +38,14 @@ export default function Settings() {
           </form>
         </section>
       )}
+
+      <section className="panel narrow">
+        <h3>Privacy & data</h3>
+        <p className="muted">How Stockwise stores your data and data received from eBay, and how it is deleted.</p>
+        <a className="ghost-btn" href="/privacy.html" target="_blank" rel="noopener">
+          <ShieldCheck size={16} /> Privacy policy <ExternalLink size={14} />
+        </a>
+      </section>
     </>
   );
 }
