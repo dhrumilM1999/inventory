@@ -20,8 +20,8 @@ export default function Dashboard({ go }) {
           <strong>{monthLabel(month)}</strong>
           <button className="icon-btn" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month"><ChevronRight size={18} /></button>
         </div>
-        <button className="refresh-btn" onClick={dash.reload} disabled={dash.loading}>
-          <RefreshCw size={16} className={dash.loading ? "spin" : ""} /> Refresh
+        <button className="refresh-btn" onClick={dash.reload} disabled={dash.loading} aria-label="Refresh">
+          <RefreshCw size={16} className={dash.loading ? "spin" : ""} /> <span className="label">Refresh</span>
         </button>
       </PageHeader>
 

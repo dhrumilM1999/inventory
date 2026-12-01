@@ -43,7 +43,7 @@ export default function Orders({ go }) {
   return (
     <>
       <PageHeader eyebrow="ORDERS" title="Orders">
-        <button className="primary-btn small" onClick={() => setEditing("new")} disabled={!lists.data || noAccounts}>
+        <button className="primary-btn small hide-phone" onClick={() => setEditing("new")} disabled={!lists.data || noAccounts}>
           <Plus size={16} /> New order
         </button>
       </PageHeader>
@@ -73,14 +73,36 @@ export default function Orders({ go }) {
           <form className="search" onSubmit={e => { e.preventDefault(); setQuery(search.trim()); }}>
             <Search size={15} />
             <input value={search} onChange={e => setSearch(e.target.value)} onBlur={() => setQuery(search.trim())}
-              placeholder="Product, order no, customer, tracking" />
+              placeholder="Search product, order no, tracking" aria-label="Search orders" type="search" enterKeyHint="search" />
           </form>
         </div>
       </section>
 
-      <section className="panel table-panel">
-        {orders.loading && !orders.data ? <Loading /> :
-          orders.data?.length ? (
+      {orders.loading && !orders.data ? <section className="panel"><Loading /></section> :
+        orders.data?.length ? (
+          <>
+            {/* Phones: one card per order */}
+            <ul className="order-cards">
+              {orders.data.map(order => (
+                <li key={order.id}>
+                  <button className="order-card" onClick={() => setViewing(order)}>
+                    <span className="oc-title">{order.product_name}</span>
+                    <StatusBadge status={order.status} />
+                    <span className="oc-meta">
+                      {[shortDate(order.order_date), order.ebay_accounts?.name, order.ebay_order_no && `#${order.ebay_order_no}`, order.manufacturers?.name]
+                        .filter(Boolean).join(" · ")}
+                    </span>
+                    <span className="oc-money">
+                      <span>Payout <b>{usd(order.net_usd)}</b></span>
+                      <b className={order.profit_inr < 0 ? "neg" : "pos"}>{inr(order.profit_inr)}</b>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            {/* Tablets & desktop: table */}
+            <section className="panel table-panel">
             <div className="table-wrap">
               <table className="table">
                 <thead>
@@ -107,11 +129,18 @@ export default function Orders({ go }) {
                 </tbody>
               </table>
             </div>
-          ) : (
+            </section>
+          </>
+        ) : (
+          <section className="panel">
             <Empty icon={ClipboardList} title="No orders here"
               text={filter === "active" ? "Orders that are not delivered yet will show here." : "Try another filter."} />
-          )}
-      </section>
+          </section>
+        )}
+
+      {lists.data && !noAccounts && (
+        <button className="fab" onClick={() => setEditing("new")} aria-label="New order"><Plus size={24} /></button>
+      )}
 
       {editing && lists.data && (
         <OrderForm

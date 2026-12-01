@@ -3,7 +3,7 @@ import { Plus, Store, Pencil, Trash2, MessageCircle, ChevronLeft, ChevronRight }
 import { api } from "../lib/api";
 import { usd, inr, shortDate, thisMonth, monthLabel, shiftMonth, whatsappLink } from "../lib/format";
 import {
-  PageHeader, Modal, Field, Empty, Loading, ErrorBanner, StatusBadge, useLoad, useForm, useSubmit
+  PageHeader, Modal, Field, Empty, Loading, ErrorBanner, StatusBadge, useLoad, useForm, useSubmit, pressable
 } from "../components/ui";
 
 // WhatsApp text for an account holder: payout in $ and costs in ₹ (no profit).
@@ -54,7 +54,7 @@ export default function Accounts() {
         list.data?.length ? (
           <section className="card-grid">
             {list.data.map(a => (
-              <article key={a.id} className="panel card clickable" onClick={() => setOpen(a)}>
+              <article key={a.id} className="panel card clickable" {...pressable(() => setOpen(a), `Open ${a.name}`)}>
                 <div className="card-head">
                   <div><h3>{a.name}</h3><p className="muted">{a.holder_name || "No holder name"}{a.holder_phone ? ` · ${a.holder_phone}` : ""}</p></div>
                   <Store size={18} className="faint" />

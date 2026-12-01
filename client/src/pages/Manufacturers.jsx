@@ -3,7 +3,7 @@ import { Plus, Factory, Pencil, Trash2, MessageCircle, Wallet } from "lucide-rea
 import { api } from "../lib/api";
 import { inr, shortDate, today, PAYMENT_MODES, whatsappLink } from "../lib/format";
 import {
-  PageHeader, Modal, Field, Empty, Loading, ErrorBanner, StatusBadge, useLoad, useForm, useSubmit
+  PageHeader, Modal, Field, Empty, Loading, ErrorBanner, StatusBadge, useLoad, useForm, useSubmit, pressable
 } from "../components/ui";
 
 const modeLabel = key => PAYMENT_MODES.find(m => m.key === key)?.label || key;
@@ -48,10 +48,10 @@ export default function Manufacturers() {
         list.data?.length ? (
           <section className="card-grid">
             {list.data.map(m => (
-              <article key={m.id} className="panel card clickable" onClick={() => setOpen(m)}>
+              <article key={m.id} className="panel card clickable" {...pressable(() => setOpen(m), `Open khata of ${m.name}`)}>
                 <div className="card-head">
                   <div><h3>{m.name}</h3><p className="muted">{m.phone || "No WhatsApp number"}</p></div>
-                  <span className="subtle-tag">{m.orders} orders</span>
+                  <span className="subtle-tag">{m.orders} {m.orders === 1 ? "order" : "orders"}</span>
                 </div>
                 <dl className="mini-totals">
                   <div><dt>Total work</dt><dd>{inr(m.total_inr)}</dd></div>

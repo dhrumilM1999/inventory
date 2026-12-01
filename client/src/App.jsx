@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import {
-  Boxes, ClipboardList, Factory, LayoutDashboard, LogOut, Settings as SettingsIcon, ShieldCheck, Store
+  CheckCircle2, ClipboardList, Factory, LayoutDashboard, LogOut, Settings as SettingsIcon, ShieldCheck, Store
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase";
+import { Logo, LogoMark, PipelineArt } from "./components/Logo";
 import Dashboard from "./pages/Dashboard";
 import Orders from "./pages/Orders";
 import Manufacturers from "./pages/Manufacturers";
@@ -10,11 +11,20 @@ import Accounts from "./pages/Accounts";
 import Settings from "./pages/Settings";
 
 const PAGES = [
-  { key: "dashboard", label: "Dashboard", icon: LayoutDashboard, component: Dashboard },
-  { key: "orders", label: "Orders", icon: ClipboardList, component: Orders },
-  { key: "manufacturers", label: "Manufacturers", icon: Factory, component: Manufacturers },
-  { key: "accounts", label: "eBay accounts", icon: Store, component: Accounts },
-  { key: "settings", label: "Settings", icon: SettingsIcon, component: Settings }
+  { key: "dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, component: Dashboard },
+  { key: "orders", label: "Orders", short: "Orders", icon: ClipboardList, component: Orders },
+  { key: "manufacturers", label: "Manufacturers", short: "Khata", icon: Factory, component: Manufacturers },
+  { key: "accounts", label: "eBay accounts", short: "Accounts", icon: Store, component: Accounts },
+  { key: "settings", label: "Settings", short: "Settings", icon: SettingsIcon, component: Settings }
+];
+
+const BASE_TITLE = "Stockwise – eBay Order, Manufacturing & Khata Tracker";
+
+const FEATURES = [
+  "Status of every order — from manufacturer to customer delivery",
+  "Real profit in ₹ after eBay fees, making, shipping and packing",
+  "Manufacturer khata: total work, paid and balance due",
+  "One-tap WhatsApp summaries for manufacturers and account holders"
 ];
 
 function Login({ onLogin }) {
@@ -23,6 +33,8 @@ function Login({ onLogin }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  useEffect(() => { document.title = BASE_TITLE; }, []);
 
   async function submit(event) {
     event.preventDefault();
@@ -33,7 +45,7 @@ function Login({ onLogin }) {
         const { data, error } = await supabase.auth.signUp({ email, password });
         if (error) throw error;
         if (data.session) onLogin(data.session);
-        else setMessage("Account created. Check your email to confirm, then log in.");
+        else setMessage("Account created. Check your email to confirm, then sign in.");
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -47,31 +59,43 @@ function Login({ onLogin }) {
   }
 
   return (
-    <main className="auth-shell">
-      <section className="auth-card">
-        <div className="brand-mark"><Boxes size={25} /></div>
-        <p className="eyebrow">ORDER & KHATA MANAGEMENT</p>
-        <h1>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
-        <p className="muted">Track eBay orders, manufacturing, profit and payments in one place.</p>
-        <form onSubmit={submit} className="auth-form">
-          <label htmlFor="email">Email address</label>
-          <input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@company.com" required />
-          <label htmlFor="password">Password</label>
-          <input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 6 characters" minLength={6} required />
-          {message && <div className="notice">{message}</div>}
-          <button className="primary-btn" disabled={busy}>
-            {busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}
-          </button>
-        </form>
-        <p className="switch-mode">
-          {mode === "login" ? "New here?" : "Already have an account?"}{" "}
-          <button onClick={() => { setMode(mode === "login" ? "signup" : "login"); setMessage(""); }}>
-            {mode === "login" ? "Create an account" : "Sign in"}
-          </button>
-        </p>
-        <div className="secure-note"><ShieldCheck size={15} /> Secure email authentication</div>
-      </section>
-    </main>
+    <div className="auth-shell">
+      <header className="auth-hero">
+        <Logo size={40} href="/" />
+        <h1>eBay orders, manufacturing &amp; khata — in one simple app.</h1>
+        <p className="lead">Track every order until it reaches the customer, see your real profit, and keep manufacturer payments clear.</p>
+        <ul className="auth-features">
+          {FEATURES.map(text => <li key={text}><CheckCircle2 size={20} /> {text}</li>)}
+        </ul>
+        <PipelineArt />
+      </header>
+
+      <main className="auth-main">
+        <section className="auth-card" aria-labelledby="auth-title">
+          <h2 id="auth-title">{mode === "login" ? "Welcome back" : "Create your account"}</h2>
+          <p className="muted">{mode === "login" ? "Sign in to your workspace." : "Start tracking your orders in minutes."}</p>
+          <form onSubmit={submit} className="auth-form">
+            <label htmlFor="email">Email address</label>
+            <input id="email" type="email" autoComplete="email" inputMode="email" value={email}
+              onChange={e => setEmail(e.target.value)} placeholder="you@company.com" required />
+            <label htmlFor="password">Password</label>
+            <input id="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"}
+              value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 6 characters" minLength={6} required />
+            {message && <div className="notice" role="status">{message}</div>}
+            <button className="primary-btn" disabled={busy}>
+              {busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}
+            </button>
+          </form>
+          <p className="switch-mode">
+            {mode === "login" ? "New here?" : "Already have an account?"}{" "}
+            <button type="button" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setMessage(""); }}>
+              {mode === "login" ? "Create an account" : "Sign in"}
+            </button>
+          </p>
+          <div className="secure-note"><ShieldCheck size={15} /> Secure email authentication</div>
+        </section>
+      </main>
+    </div>
   );
 }
 
@@ -84,37 +108,61 @@ function Shell({ session, onLogout }) {
   const [page, setPage] = useState(pageFromHash);
 
   useEffect(() => {
-    const onHash = () => setPage(pageFromHash());
+    const onHash = () => { setPage(pageFromHash()); window.scrollTo(0, 0); };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
+  const current = PAGES.find(p => p.key === page);
+  useEffect(() => { document.title = `${current.label} · Stockwise`; }, [current]);
+
   const go = key => { window.location.hash = key; };
-  const Current = PAGES.find(p => p.key === page).component;
+  const Current = current.component;
+  const email = session.user.email || "";
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <div className="side-brand"><div className="brand-mark small"><Boxes size={20} /></div><span>Stockwise</span></div>
+      {/* Phones & tablets: top app bar */}
+      <header className="app-bar">
+        <Logo size={30} />
+        <button className="icon-btn" onClick={onLogout} aria-label="Sign out" title="Sign out"><LogOut size={19} /></button>
+      </header>
+
+      {/* Desktop: sidebar */}
+      <aside className="sidebar" aria-label="Main navigation">
+        <Logo />
         <div className="nav-label">WORKSPACE</div>
         <nav>
           {PAGES.map(({ key, label, icon: Icon }) => (
-            <a key={key} href={`#${key}`} className={`nav-item ${page === key ? "active" : ""}`} title={label}>
+            <a key={key} href={`#${key}`} className={`nav-item ${page === key ? "active" : ""}`}
+              aria-current={page === key ? "page" : undefined}>
               <Icon size={18} /> <span>{label}</span>
             </a>
           ))}
         </nav>
         <div className="sidebar-bottom">
           <div className="user-mini">
-            <div className="avatar">{(session.user.email || "U")[0].toUpperCase()}</div>
-            <div className="user-info"><strong>{session.user.email}</strong><span>Signed in</span></div>
+            <div className="avatar" aria-hidden="true">{(email || "U")[0].toUpperCase()}</div>
+            <div className="user-info"><strong title={email}>{email}</strong><span>Signed in</span></div>
           </div>
-          <button className="logout-btn" onClick={onLogout} title="Sign out"><LogOut size={17} /> <span>Sign out</span></button>
+          <button className="logout-btn" onClick={onLogout}><LogOut size={17} /> <span>Sign out</span></button>
         </div>
       </aside>
-      <main className="main-area">
+
+      <main className="main-area" id="main">
         <Current key={page} go={go} />
       </main>
+
+      {/* Phones & tablets: bottom navigation */}
+      <nav className="bottom-nav" aria-label="Main navigation">
+        {PAGES.map(({ key, label, short, icon: Icon }) => (
+          <a key={key} href={`#${key}`} className={page === key ? "active" : ""}
+            aria-current={page === key ? "page" : undefined} aria-label={label}>
+            <span className="nav-ico"><Icon size={20} /></span>
+            <span>{short}</span>
+          </a>
+        ))}
+      </nav>
     </div>
   );
 }
@@ -141,8 +189,14 @@ export default function App() {
   }
 
   if (!supabaseConfigured) {
-    return <main className="auth-shell"><section className="auth-card"><div className="brand-mark"><Boxes /></div><h1>Connect your database</h1><p className="muted">Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to client/.env, then restart the frontend.</p></section></main>;
+    return (
+      <main className="boot">
+        <LogoMark size={52} />
+        <h1>Connect your database</h1>
+        <p className="muted">Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to client/.env, then restart the frontend.</p>
+      </main>
+    );
   }
-  if (checking) return <main className="auth-shell"><div className="loading-text">Loading your workspace...</div></main>;
+  if (checking) return <main className="boot"><LogoMark size={52} /><span>Loading your workspace…</span></main>;
   return session ? <Shell session={session} onLogout={logout} /> : <Login onLogin={setSession} />;
 }

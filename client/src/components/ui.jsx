@@ -45,6 +45,7 @@ export function Modal({ title, onClose, children, wide }) {
   useEffect(() => {
     const entry = {};
     modalStack.push(entry);
+    document.body.style.overflow = "hidden"; // stop the page scrolling behind the sheet
     const onKey = e => {
       if (e.key === "Escape" && modalStack[modalStack.length - 1] === entry) closeRef.current();
     };
@@ -52,6 +53,7 @@ export function Modal({ title, onClose, children, wide }) {
     return () => {
       window.removeEventListener("keydown", onKey);
       modalStack.splice(modalStack.indexOf(entry), 1);
+      if (!modalStack.length) document.body.style.overflow = "";
     };
   }, []);
 
@@ -117,6 +119,19 @@ export function Stat({ label, value, detail, tone = "blue", icon: Icon }) {
       {detail && <p className="stat-detail">{detail}</p>}
     </article>
   );
+}
+
+// Props that make a non-button element (e.g. a card) clickable and keyboard-accessible.
+export function pressable(onPress, label) {
+  return {
+    role: "button",
+    tabIndex: 0,
+    "aria-label": label,
+    onClick: onPress,
+    onKeyDown: event => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onPress(); }
+    }
+  };
 }
 
 // Form state helper: values + set(name)(event|value).

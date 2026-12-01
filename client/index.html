@@ -2,12 +2,78 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f5f7fb" />
-    <title>Inventory Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Stockwise – eBay Order, Manufacturing & Khata Tracker</title>
+    <meta name="description" content="Track every eBay order from manufacturing to delivery, see real profit in rupees, and manage manufacturer khata (udhar) with one-tap WhatsApp summaries." />
+    <meta name="keywords" content="eBay order tracker, manufacturing tracker, khata app, udhar management, order status, profit calculator, WhatsApp reports, reseller tools India" />
+    <meta name="author" content="Stockwise" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://inventory-seven-liard.vercel.app/" />
+
+    <!-- Icons & PWA -->
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#3f63db" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Stockwise" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <!-- Social sharing -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Stockwise" />
+    <meta property="og:title" content="Stockwise – eBay Order, Manufacturing & Khata Tracker" />
+    <meta property="og:description" content="Track every order to delivery, see real profit, and settle manufacturer dues with WhatsApp summaries." />
+    <meta property="og:url" content="https://inventory-seven-liard.vercel.app/" />
+    <meta property="og:image" content="https://inventory-seven-liard.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Stockwise – order pipeline from order to delivery" />
+    <meta property="og:locale" content="en_IN" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Stockwise – eBay Order, Manufacturing & Khata Tracker" />
+    <meta name="twitter:description" content="Track every order to delivery, see real profit, and settle manufacturer dues with WhatsApp summaries." />
+    <meta name="twitter:image" content="https://inventory-seven-liard.vercel.app/og-image.png" />
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Stockwise",
+        "url": "https://inventory-seven-liard.vercel.app/",
+        "image": "https://inventory-seven-liard.vercel.app/og-image.png",
+        "description": "Track eBay orders from manufacturing to delivery, see real profit in rupees, and manage manufacturer khata with WhatsApp summaries.",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Any (web browser)",
+        "inLanguage": "en-IN",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" },
+        "featureList": [
+          "Order status timeline from order to delivery",
+          "Profit per order in INR after eBay fees and costs",
+          "Manufacturer khata with payments and balance due",
+          "Monthly eBay account reports",
+          "One-tap WhatsApp summaries"
+        ]
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the app loads (also read by search engines). -->
+      <main style="font-family:system-ui,sans-serif;max-width:640px;margin:15vh auto;padding:0 24px;color:#172033">
+        <h1 style="font-size:28px">Stockwise – eBay order, manufacturing &amp; khata tracker</h1>
+        <p>Track every eBay order from manufacturing to delivery, see real profit in rupees after fees, shipping and making costs, and manage manufacturer khata (udhar) with one-tap WhatsApp summaries.</p>
+      </main>
+    </div>
+    <noscript>Stockwise needs JavaScript enabled to run.</noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
