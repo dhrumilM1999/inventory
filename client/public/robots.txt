@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://inventory-seven-liard.vercel.app/sitemap.xml
+Sitemap: https://orderdekho.vercel.app/sitemap.xml
