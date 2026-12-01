@@ -7,7 +7,7 @@
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#f5f7fb",
-  "theme_color": "#3f63db",
+  "theme_color": "#ffffff",
   "lang": "en-IN",
   "categories": ["business", "productivity", "finance"],
   "icons": [

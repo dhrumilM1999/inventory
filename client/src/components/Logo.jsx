@@ -36,24 +36,24 @@ export function PipelineArt() {
   const steps = ["Order", "Making", "Ready", "Shipped", "Delivered"];
   return (
     <svg className="auth-art" viewBox="0 0 540 250" role="img" aria-label="An order moving from order to delivery, with profit and khata summary">
-      <rect x="0" y="0" width="540" height="250" rx="22" fill="#fff" fillOpacity=".1" />
+      <rect x="0.5" y="0.5" width="539" height="249" rx="16" fill="#fff" stroke="#E5E5E5" />
       {/* Order card */}
-      <rect x="24" y="22" width="300" height="92" rx="14" fill="#fff" />
-      <rect x="42" y="40" width="44" height="44" rx="11" fill="#EDF2FF" />
-      <path d="M64 49 76 55 64 61 52 55Z" fill="#5B8BFF" />
-      <path d="M52 55 64 61v13l-12-6Z" fill="#5B8BFF" fillOpacity=".7" />
-      <path d="M76 55 64 61v13l12-6Z" fill="#3347C8" fillOpacity=".7" />
-      <rect x="100" y="44" width="130" height="10" rx="5" fill="#172033" fillOpacity=".85" />
-      <rect x="100" y="62" width="90" height="8" rx="4" fill="#A0A9B8" />
-      <rect x="236" y="42" width="72" height="22" rx="7" fill="#E9F8F1" />
-      <text x="272" y="57" textAnchor="middle" fontFamily="DM Sans, sans-serif" fontSize="11" fontWeight="800" fill="#2A8F66">Shipped</text>
-      <text x="100" y="98" fontFamily="DM Sans, sans-serif" fontSize="13" fontWeight="700" fill="#1F9A6A">Profit ₹20,000</text>
+      <rect x="24.5" y="22.5" width="300" height="92" rx="12" fill="#fff" stroke="#E5E5E5" />
+      <rect x="42.5" y="40.5" width="44" height="44" rx="8" fill="#F5F5F5" stroke="#E5E5E5" />
+      <path d="M64 49 76 55 64 61 52 55Z" fill="#2563EB" />
+      <path d="M52 55 64 61v13l-12-6Z" fill="#2563EB" fillOpacity=".7" />
+      <path d="M76 55 64 61v13l12-6Z" fill="#1E40AF" fillOpacity=".8" />
+      <rect x="100" y="44" width="124" height="9" rx="4.5" fill="#171717" />
+      <rect x="100" y="61" width="86" height="7" rx="3.5" fill="#D4D4D4" />
+      <rect x="236" y="42" width="72" height="22" rx="11" fill="#DBEAFE" />
+      <text x="272" y="57" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="11" fontWeight="500" fill="#1D4ED8">Shipped</text>
+      <text x="100" y="98" fontFamily="Inter, sans-serif" fontSize="13" fontWeight="500" fill="#16A34A">Profit ₹20,000</text>
       {/* Khata card */}
-      <rect x="340" y="22" width="176" height="92" rx="14" fill="#fff" />
-      <text x="358" y="48" fontFamily="DM Sans, sans-serif" fontSize="11" fontWeight="700" fill="#8290A8">KHATA BALANCE</text>
-      <text x="358" y="78" fontFamily="Manrope, sans-serif" fontSize="24" fontWeight="800" fill="#C27D17">₹23,000</text>
-      <rect x="358" y="90" width="80" height="14" rx="7" fill="#1FA855" />
-      <text x="398" y="101" textAnchor="middle" fontFamily="DM Sans, sans-serif" fontSize="9" fontWeight="800" fill="#fff">WhatsApp</text>
+      <rect x="340.5" y="22.5" width="176" height="92" rx="12" fill="#fff" stroke="#E5E5E5" />
+      <text x="358" y="46" fontFamily="Inter, sans-serif" fontSize="11" fontWeight="500" fill="#737373">Khata balance</text>
+      <text x="358" y="76" fontFamily="Inter, sans-serif" fontSize="24" fontWeight="600" fill="#171717" letterSpacing="-0.5">₹23,000</text>
+      <rect x="358" y="88" width="78" height="16" rx="8" fill="#DCFCE7" />
+      <text x="397" y="99.5" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="9" fontWeight="500" fill="#15803D">WhatsApp</text>
       {/* Pipeline */}
       {steps.map((label, i) => {
         const x = 58 + i * 106;
@@ -61,13 +61,13 @@ export function PipelineArt() {
         return (
           <g key={label}>
             {i < steps.length - 1 && (
-              <rect x={x + 16} y="167" width="90" height="5" rx="2.5" fill={i < 3 ? "#22C55E" : "#fff"} fillOpacity={i < 3 ? 1 : 0.3} />
+              <rect x={x + 14} y="168.5" width="92" height="3" rx="1.5" fill={i < 3 ? "#0A0A0A" : "#E5E5E5"} />
             )}
-            <circle cx={x} cy="170" r="16" fill={done ? "#22C55E" : "#fff"} fillOpacity={done ? 1 : 0.3} />
+            <circle cx={x} cy="170" r="14" fill={done ? "#0A0A0A" : "#fff"} stroke={done ? "#0A0A0A" : "#D4D4D4"} />
             {done
-              ? <path d={`m${x - 6} 170 4 4 8-9`} fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-              : <circle cx={x} cy="170" r="5" fill="#fff" />}
-            <text x={x} y="210" textAnchor="middle" fontFamily="DM Sans, sans-serif" fontSize="13" fontWeight="600" fill="#fff" fillOpacity=".9">{label}</text>
+              ? <path d={`m${x - 5} 170 3.5 3.5 7-8`} fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+              : <circle cx={x} cy="170" r="4" fill="#A3A3A3" />}
+            <text x={x} y="206" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="12" fontWeight="500" fill={done ? "#171717" : "#737373"}>{label}</text>
           </g>
         );
       })}

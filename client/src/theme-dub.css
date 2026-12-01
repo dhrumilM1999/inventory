@@ -1,0 +1,141 @@
+/* =====================================================================
+   Dub-style component layer (inspired by the Refero "Dub" design system):
+   flat surfaces, 1px #e5e5e5 borders instead of shadows, Inter type,
+   black primary actions, electric-blue highlights, pill tags.
+   Radii: pills 9999 · large cards 16 · cards 12 · buttons 8 · inputs 6.
+   Loaded after styles.css, so these rules win.
+   ===================================================================== */
+h1,h2,h3{font-weight:600;letter-spacing:-.02em}
+h1{font-size:22px}
+.eyebrow{font-size:11px;letter-spacing:.02em;text-transform:none;font-weight:500;color:var(--muted)}
+.mono{font-family:var(--font-mono)}
+.table .num,.oc-money,.money-list dd,.ledger-list b{font-variant-numeric:tabular-nums}
+
+/* Buttons: black fill for the primary action, ghost outline for the rest */
+.primary-btn{background:var(--action);border-radius:var(--radius-btn);font-weight:500;font-size:14px;box-shadow:0 1px 2px #0000001a}
+.primary-btn:hover:not(:disabled){background:var(--action-hover)}
+.primary-btn.small{font-size:13px}
+.ghost-btn{border-radius:var(--radius-btn);border-color:var(--line);color:var(--ink);font-weight:500;background:#fff}
+.ghost-btn:hover:not(:disabled){background:var(--mist)}
+.ghost-btn.danger{color:var(--red)}
+.icon-btn{border-radius:var(--radius-btn);color:var(--muted)}
+.icon-btn:hover{background:var(--mist);color:var(--ink)}
+.link-btn{color:var(--brand);font-weight:500}
+.refresh-btn{border-radius:var(--radius-btn);color:var(--ink);font-weight:500}
+.refresh-btn:hover{background:var(--mist)}
+.wa-btn{border-radius:var(--radius-btn);font-weight:500;background:var(--wa)}
+.wa-btn:hover{background:#15803d}
+.fab{background:var(--action);border-radius:9999px;box-shadow:0 8px 20px #00000033}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* Inputs */
+.field input,.field select,.field textarea,.auth-form input,.toolbar select,.search{border-radius:var(--radius-input);border-color:var(--line)}
+.field input:focus,.field select:focus,.field textarea:focus,.auth-form input:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-ring)}
+.search:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-ring)}
+.field-label,.auth-form label{font-weight:500;color:var(--ink-2)}
+.form-section{font:500 12px var(--font);letter-spacing:0;text-transform:none;color:var(--muted)}
+
+/* Cards & panels: border, no shadow */
+.panel,.stat-card,.order-card,.log-list{border-color:var(--line);box-shadow:none}
+.card:hover{border-color:#d4d4d4;box-shadow:none}
+.panel-heading h3{font-size:15px}
+.subtle-tag{border-radius:9999px;background:var(--mist);color:var(--ink-2);font-weight:500;letter-spacing:0;border:1px solid var(--line)}
+.stat-icon,.stat-icon.blue,.stat-icon.violet,.stat-icon.amber,.stat-icon.green,.stat-icon.red{background:#fff;border:1px solid var(--line);border-radius:var(--radius-btn);width:32px;height:32px}
+.stat-icon.blue{color:var(--brand)}.stat-icon.violet{color:var(--violet)}.stat-icon.amber{color:var(--amber)}.stat-icon.green{color:var(--green)}.stat-icon.red{color:var(--red)}
+.stat-title{font-weight:500;color:var(--muted);font-size:12px}
+.stat-value{font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.big-number{font-weight:600;letter-spacing:-.03em}
+.money-preview{background:var(--mist);border:1px solid var(--line);border-radius:var(--radius)}
+.money-preview span{font-weight:500;text-transform:none;letter-spacing:0;font-size:11px}
+.money-preview strong{font-weight:600;font-variant-numeric:tabular-nums}
+.mini-totals dt{text-transform:none;letter-spacing:0;font-weight:500;font-size:11px}
+.mini-totals dd{font-weight:600}
+.next-step,.log-changes{background:var(--mist);border:1px solid var(--line)}
+
+/* Pills: status badges & tags (one accent per pill) */
+.status-badge{border-radius:9999px;font-weight:500;font-size:11px;padding:3px 9px;border:1px solid transparent}
+.s-received{background:var(--mist);color:var(--ink-2);border-color:var(--line)}
+.s-with_manufacturer{background:var(--amber-soft);color:var(--amber)}
+.s-ready{background:var(--violet-soft);color:#6d28d9}
+.s-packed{background:#fef9c3;color:#a16207}
+.s-shipped{background:#dbeafe;color:#1d4ed8}
+.s-delivered{background:var(--green-soft);color:#15803d}
+.s-cancelled{background:var(--red-soft);color:#b91c1c}
+.source-tag{border-radius:9999px;background:#dbeafe;color:#1d4ed8;font-weight:500;letter-spacing:0}
+.chip{border-radius:9999px;font-weight:500;color:var(--ink-2)}
+.chip.on{background:var(--action);border-color:var(--action);color:#fff}
+.log-tag{border-radius:9999px;font-weight:500}
+/* Pipeline: white cards; the status colour only on a small dot + label */
+.pipe{background:#fff;border:1px solid var(--line);border-radius:var(--radius)}
+.pipe strong{font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.pipe span{font-weight:500;display:flex;align-items:flex-start;gap:6px}
+.pipe span::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex-shrink:0;margin-top:4px}
+.pipe.s-received span{color:var(--muted)}
+
+/* Tables & lists */
+.table th{text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted);font-size:12px;background:var(--mist)}
+.table-panel{padding:0;overflow:hidden}
+.table tbody tr.clickable:hover{background:var(--mist)}
+.table td strong,.ledger-list strong,.order-card .oc-title,.log-top strong{font-weight:500}
+.order-card:active{background:var(--mist)}
+.timeline .dot{border:1px solid var(--line);background:#fff}
+.timeline li.done .dot{background:var(--action);border-color:var(--action)}
+.timeline li.done:not(:last-child)::before{background:var(--action)}
+
+/* Navigation */
+.app-bar{background:#ffffffe6;border-bottom-color:var(--line)}
+.bottom-nav{box-shadow:none;border-top-color:var(--line)}
+.bottom-nav a{color:var(--muted);font-weight:500}
+.bottom-nav a.active{color:var(--ink)}
+.bottom-nav a.active .nav-ico{background:var(--mist);outline:1px solid var(--line)}
+.logo-word{font-weight:600;letter-spacing:-.03em}
+
+/* Modals */
+.modal{box-shadow:0 -8px 30px #0000001f}
+.modal-head{border-bottom-color:var(--line)}
+.modal-head h3{font-weight:600;font-size:16px}
+.modal-backdrop{background:#0a0a0a59}
+
+/* Notices */
+.error-banner{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:var(--radius-btn)}
+.notice-banner{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:var(--radius-btn)}
+.notice{border-radius:var(--radius-btn)}
+.empty-icon{background:#fff;border:1px solid var(--line);border-radius:var(--radius)}
+
+/* Auth: white canvas, large display headline (Satoshi 500) */
+.auth-shell{background:#fff;min-height:100vh;min-height:100dvh}
+body:has(.auth-shell){background:#fff}
+.auth-hero h1{font-family:var(--font-display);font-weight:500;letter-spacing:-.02em}
+.auth-card{border-color:var(--line);border-radius:var(--radius-lg);box-shadow:none}
+.auth-card h2{font-weight:600}
+.switch-mode button{font-weight:500}
+
+@media (min-width:600px){
+  .modal{border:1px solid var(--line);box-shadow:0 16px 40px #0000001f;border-radius:var(--radius-lg)}
+}
+@media (min-width:768px){
+  h1{font-size:24px}
+  .field input,.field select{height:38px}
+  .toolbar select,.search{height:36px}
+}
+@media (min-width:1024px){
+  .sidebar{background:var(--bg)}
+  .nav-item{color:var(--ink-2);font-weight:500;height:36px;border-radius:var(--radius-btn);font-size:14px;border:1px solid transparent}
+  .nav-item:hover{background:#f0f0f0;color:var(--ink)}
+  .nav-item.active{background:#fff;color:var(--ink);font-weight:500;border-color:var(--line);box-shadow:0 1px 2px #0000000d}
+  .nav-item.active svg{color:var(--brand)}
+  .nav-label{color:var(--faint);font-weight:500;letter-spacing:.02em;font-size:11px}
+  .avatar{background:var(--mist);color:var(--ink);border:1px solid var(--line)}
+  .logout-btn{color:var(--ink-2);border-radius:var(--radius-btn)}
+  .logout-btn:hover{background:#f0f0f0}
+
+  .auth-hero{background-color:var(--bg);color:var(--ink);border-right:1px solid var(--line);
+    background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+    background-size:44px 44px;background-position:-1px -1px}
+  .auth-hero::after{display:none}
+  .auth-hero .logo{color:var(--ink)}
+  .auth-hero h1{color:var(--ink);font-size:46px;line-height:1.05}
+  .auth-hero .lead{color:var(--ink-2)}
+  .auth-features li{color:var(--ink-2)}
+  .auth-features svg{color:var(--brand)}
+}
