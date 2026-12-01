@@ -4,8 +4,15 @@ const dashboardRoutes = require("./routes/dashboard");
 
 const app = express();
 
+// CLIENT_ORIGIN may list several origins, comma-separated
+// (e.g. the Vercel URL plus http://localhost:5173).
+const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+  .split(",")
+  .map(origin => origin.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+
 app.use(cors({
-  origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+  origin: allowedOrigins,
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"]
 }));
