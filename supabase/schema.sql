@@ -31,5 +31,11 @@ create index if not exists stock_movements_created_at_idx
 alter table public.products enable row level security;
 alter table public.stock_movements enable row level security;
 
+-- The Express API's service-role client needs explicit table privileges;
+-- newer Supabase projects do not grant them to API roles automatically.
+grant select, insert, update, delete
+  on public.products, public.stock_movements
+  to service_role;
+
 -- No public/anon table policies are created intentionally.
 -- Access is through the authenticated Express API in this starter.
