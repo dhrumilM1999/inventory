@@ -108,6 +108,16 @@ h1{font-size:22px;margin-bottom:0}h2{font-size:20px;margin-bottom:6px}h3{font-si
 .mini-totals dt{font-size:10px;color:#8f9ab0;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
 .mini-totals dd{margin:4px 0 0;font:800 14px Manrope,sans-serif;overflow-wrap:anywhere}
 
+/* ---------- eBay connection box (account cards) ---------- */
+.ebay-box{border-top:1px solid var(--line-soft);padding-top:12px;display:flex;flex-direction:column;gap:10px;cursor:default}
+.ebay-line{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-2);overflow-wrap:anywhere}
+.dot-status{width:8px;height:8px;border-radius:50%;background:#c3cad6;flex-shrink:0}
+.dot-status.on{background:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+.sync-result{margin:0;font-size:12px;color:var(--green)}
+.ebay-box .error-banner{margin:0}
+.card-foot{margin:12px 0 0;font-size:12px}
+.source-tag{display:inline-flex;align-items:center;font-size:9.5px;font-weight:800;letter-spacing:.4px;padding:3px 6px;border-radius:6px;background:#fff4d6;color:#9a6b00;margin-left:6px;vertical-align:middle}
+
 /* ---------- Toolbar ---------- */
 .toolbar{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}

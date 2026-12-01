@@ -6,6 +6,7 @@ const orderRoutes = require("./routes/orders");
 const accountRoutes = require("./routes/accounts");
 const { router: manufacturerRoutes } = require("./routes/manufacturers");
 const { router: settingsRoutes } = require("./routes/settings");
+const { router: ebayRoutes, publicRouter: ebayPublicRoutes } = require("./routes/ebay");
 
 const app = express();
 
@@ -21,7 +22,8 @@ app.use(cors({
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"]
 }));
-app.use(express.json({ limit: "1mb" }));
+// Keep the raw body: eBay notification signatures are checked against it.
+app.use(express.json({ limit: "1mb", verify: (req, _res, buf) => { req.rawBody = buf; } }));
 
 // RENDER_GIT_COMMIT is set by Render; shows which commit is live.
 app.get("/api/health", (_req, res) => res.json({
@@ -29,8 +31,12 @@ app.get("/api/health", (_req, res) => res.json({
   version: (process.env.RENDER_GIT_COMMIT || "local").slice(0, 7)
 }));
 
+// eBay calls these directly (OAuth redirect, account-deletion notifications).
+app.use("/api/ebay", ebayPublicRoutes);
+
 // Everything below needs a signed-in user.
 app.use("/api", requireAuth);
+app.use("/api/ebay", ebayRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/accounts", accountRoutes);

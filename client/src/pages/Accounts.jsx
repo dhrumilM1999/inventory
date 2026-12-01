@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Plus, Store, Pencil, Trash2, MessageCircle, ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Plus, Store, Pencil, Trash2, MessageCircle, ChevronLeft, ChevronRight, RefreshCw, Link2, Unlink } from "lucide-react";
 import { api } from "../lib/api";
 import { usd, inr, shortDate, thisMonth, monthLabel, shiftMonth, whatsappLink } from "../lib/format";
 import {
@@ -38,16 +38,98 @@ export function accountMessage(report) {
   return lines.join("\n");
 }
 
+// Read and clear the ?ebay=... flag the server adds after the eBay consent page.
+function takeEbayReturn() {
+  const params = new URLSearchParams(window.location.search);
+  const status = params.get("ebay");
+  if (!status) return null;
+  window.history.replaceState(null, "", `${window.location.pathname}${window.location.hash}`);
+  return { status, reason: params.get("reason") };
+}
+// Read once at load (StrictMode runs state initialisers twice in development).
+let pendingReturn = takeEbayReturn();
+
+function timeAgo(value) {
+  if (!value) return "never";
+  const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return shortDate(value);
+}
+
+// Connect / sync controls for one account (shown on its card).
+function EbayControls({ account, configured, onChanged }) {
+  const action = useSubmit();
+  const [result, setResult] = useState(null);
+  const connected = Boolean(account.connected_at);
+  const stop = e => e.stopPropagation();
+
+  async function connect() {
+    const res = await action.run(() => api.ebayConnect(account.id));
+    if (res?.url) window.location.assign(res.url);
+  }
+  async function sync() {
+    setResult(null);
+    const res = await action.run(() => api.ebaySync(account.id));
+    if (res) { setResult(res); onChanged(); }
+  }
+  async function disconnect() {
+    if (!window.confirm(`Disconnect eBay from "${account.name}"? Imported orders stay.`)) return;
+    const ok = await action.run(() => api.ebayDisconnect(account.id).then(() => true));
+    if (ok) onChanged();
+  }
+
+  return (
+    <div className="ebay-box" onClick={stop} onKeyDown={stop}>
+      <div className="ebay-line">
+        <span className={`dot-status ${connected ? "on" : ""}`} aria-hidden="true" />
+        {connected
+          ? <span>eBay connected{account.ebay_username ? ` as ${account.ebay_username}` : ""} · synced {timeAgo(account.last_synced_at)}</span>
+          : <span>{configured ? "eBay not connected" : "eBay keys not set up on the server yet"}</span>}
+      </div>
+      <div className="row-gap">
+        {connected ? (
+          <>
+            <button className="primary-btn small" onClick={sync} disabled={action.busy}>
+              <RefreshCw size={15} className={action.busy ? "spin" : ""} /> {action.busy ? "Syncing…" : "Sync orders"}
+            </button>
+            <button className="ghost-btn" onClick={disconnect} disabled={action.busy}><Unlink size={15} /> Disconnect</button>
+          </>
+        ) : (
+          <button className="primary-btn small" onClick={connect} disabled={action.busy || !configured}>
+            <Link2 size={15} /> Connect eBay
+          </button>
+        )}
+      </div>
+      {result && (
+        <p className="sync-result" role="status">
+          {result.created} new, {result.updated} updated ({result.fetched} from eBay).
+          {result.feeFallbacks ? ` Exact fees unavailable for ${result.feeFallbacks}; used eBay's order fee.` : ""}
+        </p>
+      )}
+      <ErrorBanner error={action.error} />
+    </div>
+  );
+}
+
 export default function Accounts() {
   const list = useLoad(() => api.accounts());
+  const status = useLoad(() => api.ebayStatus());
   const [editing, setEditing] = useState(null);
   const [open, setOpen] = useState(null);
+  const [returned] = useState(() => pendingReturn);
+  useEffect(() => { pendingReturn = null; }, []);
+  const configured = Boolean(status.data?.configured);
 
   return (
     <>
       <PageHeader eyebrow="EBAY" title="eBay accounts">
         <button className="primary-btn small" onClick={() => setEditing("new")}><Plus size={16} /> Add account</button>
       </PageHeader>
+      {returned?.status === "connected" && <div className="notice-banner" role="status">eBay account connected. Press “Sync orders” to import your orders.</div>}
+      {returned?.status === "error" && <ErrorBanner error={`eBay connection failed: ${returned.reason || "unknown error"}`} />}
       <ErrorBanner error={list.error} onRetry={list.reload} />
 
       {list.loading && !list.data ? <Loading /> :
@@ -59,7 +141,8 @@ export default function Accounts() {
                   <div><h3>{a.name}</h3><p className="muted">{a.holder_name || "No holder name"}{a.holder_phone ? ` · ${a.holder_phone}` : ""}</p></div>
                   <Store size={18} className="faint" />
                 </div>
-                <p className="muted">Open to see the monthly report and send it on WhatsApp.</p>
+                <EbayControls account={a} configured={configured} onChanged={list.reload} />
+                <p className="muted card-foot">Tap the card for the monthly report and WhatsApp.</p>
               </article>
             ))}
           </section>

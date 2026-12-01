@@ -49,6 +49,11 @@ export const api = {
   addPayment: (id, body) => post(`/manufacturers/${id}/payments`, body),
   deletePayment: (id, paymentId) => del(`/manufacturers/${id}/payments/${paymentId}`),
 
+  ebayStatus: () => get("/ebay/status"),
+  ebayConnect: id => post(`/ebay/accounts/${id}/connect`),
+  ebaySync: id => post(`/ebay/accounts/${id}/sync`),
+  ebayDisconnect: id => post(`/ebay/accounts/${id}/disconnect`),
+
   settings: () => get("/settings"),
   saveSettings: body => put("/settings", body)
 };

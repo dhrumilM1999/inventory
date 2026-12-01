@@ -5,9 +5,11 @@ const { summarize, orderMoney, monthRange } = require("../lib/calc");
 
 const router = express.Router();
 const FIELDS = { text: ["name", "holder_name", "holder_phone"] };
+// Never send the encrypted eBay token to the browser.
+const COLS = "id, name, holder_name, holder_phone, created_at, ebay_username, marketplace_id, connected_at, last_synced_at, refresh_token_expires_at";
 
 router.get("/", asyncRoute(async (req, res) => {
-  const { data, error } = await db.from("ebay_accounts").select("*")
+  const { data, error } = await db.from("ebay_accounts").select(COLS)
     .eq("user_id", req.user.id).order("name");
   check(error);
   res.json(data);
@@ -17,7 +19,7 @@ router.post("/", asyncRoute(async (req, res) => {
   const row = pick(req.body, FIELDS);
   required(row.name, "Account name");
   const { data, error } = await db.from("ebay_accounts")
-    .insert({ ...row, user_id: req.user.id }).select().single();
+    .insert({ ...row, user_id: req.user.id }).select(COLS).single();
   check(error);
   res.status(201).json(data);
 }));
@@ -26,7 +28,7 @@ router.put("/:id", asyncRoute(async (req, res) => {
   const row = pick(req.body, FIELDS);
   if ("name" in row) required(row.name, "Account name");
   const { data, error } = await db.from("ebay_accounts").update(row)
-    .eq("id", req.params.id).eq("user_id", req.user.id).select().maybeSingle();
+    .eq("id", req.params.id).eq("user_id", req.user.id).select(COLS).maybeSingle();
   check(error);
   if (!data) throw new HttpError(404, "Account not found.");
   res.json(data);
@@ -42,7 +44,7 @@ router.delete("/:id", asyncRoute(async (req, res) => {
 // Month report for one account: orders, payout in USD and costs in INR.
 router.get("/:id/report", asyncRoute(async (req, res) => {
   const range = monthRange(req.query.month);
-  const { data: account, error: accountError } = await db.from("ebay_accounts").select("*")
+  const { data: account, error: accountError } = await db.from("ebay_accounts").select(COLS)
     .eq("id", req.params.id).eq("user_id", req.user.id).maybeSingle();
   check(accountError);
   if (!account) throw new HttpError(404, "Account not found.");

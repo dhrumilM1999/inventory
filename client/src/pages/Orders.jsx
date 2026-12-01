@@ -86,7 +86,7 @@ export default function Orders({ go }) {
               {orders.data.map(order => (
                 <li key={order.id}>
                   <button className="order-card" onClick={() => setViewing(order)}>
-                    <span className="oc-title">{order.product_name}</span>
+                    <span className="oc-title">{order.product_name}{order.source === "ebay" && <span className="source-tag">eBay</span>}</span>
                     <StatusBadge status={order.status} />
                     <span className="oc-meta">
                       {[shortDate(order.order_date), order.ebay_accounts?.name, order.ebay_order_no && `#${order.ebay_order_no}`, order.manufacturers?.name]
@@ -116,7 +116,7 @@ export default function Orders({ go }) {
                     <tr key={order.id} onClick={() => setViewing(order)} className="clickable">
                       <td className="nowrap">{shortDate(order.order_date)}</td>
                       <td>
-                        <strong>{order.product_name}</strong>
+                        <strong>{order.product_name}{order.source === "ebay" && <span className="source-tag">eBay</span>}</strong>
                         <span className="sub">{[order.ebay_order_no && `#${order.ebay_order_no}`, order.customer_name].filter(Boolean).join(" · ")}</span>
                       </td>
                       <td>{order.ebay_accounts?.name}</td>
@@ -371,6 +371,10 @@ function OrderDetail({ order, onClose, onEdit, onChanged, onDeleted }) {
           <dl className="info-list">
             <dt>Manufacturer</dt><dd>{order.manufacturers?.name || "Not assigned"}</dd>
             <dt>Customer</dt><dd>{[order.customer_name, order.customer_country].filter(Boolean).join(", ") || "—"}</dd>
+            {order.buyer_username && <><dt>eBay buyer</dt><dd>{order.buyer_username}</dd></>}
+            {order.sku && <><dt>SKU</dt><dd>{order.sku}</dd></>}
+            {order.quantity > 1 && <><dt>Quantity</dt><dd>{order.quantity}</dd></>}
+            {order.source === "ebay" && <><dt>Source</dt><dd>Imported from eBay{order.ebay_synced_at ? ` · ${shortDate(order.ebay_synced_at)}` : ""}</dd></>}
             {order.notes && <><dt>Notes</dt><dd>{order.notes}</dd></>}
           </dl>
         </section>
