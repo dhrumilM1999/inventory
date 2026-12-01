@@ -7,8 +7,11 @@ const accountRoutes = require("./routes/accounts");
 const { router: manufacturerRoutes } = require("./routes/manufacturers");
 const { router: settingsRoutes } = require("./routes/settings");
 const { router: ebayRoutes, publicRouter: ebayPublicRoutes } = require("./routes/ebay");
+const { router: activityRoutes, publicRouter: activityPublicRoutes } = require("./routes/activity");
 
 const app = express();
+// Render sits behind a proxy; use X-Forwarded-For for the visitor's IP in the activity log.
+app.set("trust proxy", true);
 
 // CLIENT_ORIGIN may list several origins, comma-separated
 // (e.g. the Vercel URL plus http://localhost:5173).
@@ -20,7 +23,7 @@ const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
 app.use(cors({
   origin: allowedOrigins,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"]
+  allowedHeaders: ["Content-Type", "Authorization", "X-Share-Token"]
 }));
 // Keep the raw body: eBay notification signatures are checked against it.
 app.use(express.json({ limit: "1mb", verify: (req, _res, buf) => { req.rawBody = buf; } }));
@@ -33,10 +36,13 @@ app.get("/api/health", (_req, res) => res.json({
 
 // eBay calls these directly (OAuth redirect, account-deletion notifications).
 app.use("/api/ebay", ebayPublicRoutes);
+// Activity log through a secret share link (no sign-in).
+app.use("/api/activity", activityPublicRoutes);
 
 // Everything below needs a signed-in user.
 app.use("/api", requireAuth);
 app.use("/api/ebay", ebayRoutes);
+app.use("/api/activity", activityRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/accounts", accountRoutes);

@@ -4,6 +4,7 @@ const { supabaseAdmin: db } = require("../config/supabase");
 const { asyncRoute, check, HttpError } = require("../lib/http");
 const ebay = require("../lib/ebay");
 const { syncAccount } = require("../lib/ebaySync");
+const { logActivity } = require("../lib/activity");
 
 const STATE_TTL_MS = 15 * 60 * 1000;
 
@@ -72,6 +73,10 @@ publicRouter.get("/callback", asyncRoute(async (req, res) => {
     }).eq("id", saved.account_id).eq("user_id", saved.user_id);
     check(saveError);
     ebay.forgetAccessToken(saved.account_id);
+    await logActivity(req, {
+      userId: saved.user_id, actorEmail: null, action: "connect", entity: "ebay", entityId: saved.account_id,
+      summary: `Connected eBay${user.username ? ` as ${user.username}` : ""}`
+    });
     back("connected");
   } catch (err) {
     console.error("eBay connect failed:", err.message, err.details || "");
@@ -150,7 +155,12 @@ router.post("/accounts/:id/connect", ebayRoute(async (req, res) => {
 
 router.post("/accounts/:id/sync", ebayRoute(async (req, res) => {
   const account = await ownedAccount(req.user.id, req.params.id);
-  res.json(await syncAccount(req.user.id, account));
+  const result = await syncAccount(req.user.id, account);
+  await logActivity(req, {
+    action: "sync", entity: "ebay", entityId: account.id,
+    summary: `Synced eBay orders for "${account.name}": ${result.created} new, ${result.updated} updated`
+  });
+  res.json(result);
 }));
 
 router.post("/accounts/:id/disconnect", ebayRoute(async (req, res) => {
@@ -160,6 +170,7 @@ router.post("/accounts/:id/disconnect", ebayRoute(async (req, res) => {
   }).eq("id", account.id).eq("user_id", req.user.id);
   check(error);
   ebay.forgetAccessToken(account.id);
+  await logActivity(req, { action: "disconnect", entity: "ebay", entityId: account.id, summary: `Disconnected eBay from "${account.name}"` });
   res.status(204).end();
 }));
 

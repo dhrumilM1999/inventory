@@ -54,6 +54,13 @@ export const api = {
   ebaySync: id => post(`/ebay/accounts/${id}/sync`),
   ebayDisconnect: id => post(`/ebay/accounts/${id}/disconnect`),
 
+  logSession: event => post("/activity/session", { event }),
+  activityLink: () => get("/activity/link"),
+  createActivityLink: () => post("/activity/link"),
+  revokeActivityLink: () => del("/activity/link"),
+  sharedActivity: (token, before) =>
+    http.get("/activity/shared", { params: { before }, headers: { "X-Share-Token": token } }).then(r => r.data),
+
   settings: () => get("/settings"),
   saveSettings: body => put("/settings", body)
 };

@@ -3,6 +3,12 @@ const { supabaseAdmin: db } = require("../config/supabase");
 const { asyncRoute, check, pick, required, HttpError } = require("../lib/http");
 const { STATUSES, orderMoney } = require("../lib/calc");
 const { getSettings } = require("./settings");
+const { logActivity, diff, idNamers } = require("../lib/activity");
+
+const STATUS_LABELS = {
+  received: "Order received", with_manufacturer: "With manufacturer", ready: "Product ready",
+  packed: "Packed", shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled"
+};
 
 const router = express.Router();
 
@@ -77,6 +83,10 @@ router.post("/", asyncRoute(async (req, res) => {
   const { data, error } = await db.from("orders")
     .insert({ ...row, ...stamps, status, user_id: req.user.id }).select(SELECT).single();
   check(error);
+  await logActivity(req, {
+    action: "create", entity: "order", entityId: data.id,
+    summary: `Added order "${data.product_name}"${data.ebay_order_no ? ` (#${data.ebay_order_no})` : ""} – ${data.ebay_accounts?.name || ""}`
+  });
   res.status(201).json(withMoney(data));
 }));
 
@@ -87,11 +97,20 @@ router.put("/:id", asyncRoute(async (req, res) => {
   if ("usd_inr_rate" in row && !(row.usd_inr_rate > 0)) throw new HttpError(400, "Rate must be above 0.");
   await assertOwned(req.user.id, row);
 
+  const { data: before } = await db.from("orders").select("*")
+    .eq("id", req.params.id).eq("user_id", req.user.id).maybeSingle();
   const { data, error } = await db.from("orders")
     .update({ ...row, updated_at: new Date().toISOString() })
     .eq("id", req.params.id).eq("user_id", req.user.id).select(SELECT).maybeSingle();
   check(error);
   if (!data) throw new HttpError(404, "Order not found.");
+  const changes = diff(before, row, await idNamers(req.user.id));
+  if (changes.length) {
+    await logActivity(req, {
+      action: "update", entity: "order", entityId: data.id, changes,
+      summary: `Edited order "${data.product_name}" (${changes.map(c => c.label).join(", ")})`
+    });
+  }
   res.json(withMoney(data));
 }));
 
@@ -111,17 +130,33 @@ router.patch("/:id/status", asyncRoute(async (req, res) => {
   if (status !== "received") {
     update[`${status}_at`] = date ? new Date(`${date}T12:00:00Z`).toISOString() : new Date().toISOString();
   }
+  const { data: before } = await db.from("orders").select("status, courier, tracking_no")
+    .eq("id", req.params.id).eq("user_id", req.user.id).maybeSingle();
   const { data, error } = await db.from("orders").update(update)
     .eq("id", req.params.id).eq("user_id", req.user.id).select(SELECT).maybeSingle();
   check(error);
   if (!data) throw new HttpError(404, "Order not found.");
+  const changes = diff(before, { status, ...pick(req.body, { text: ["courier", "tracking_no"] }) })
+    .map(c => c.field === "status" ? { ...c, from: STATUS_LABELS[c.from] || c.from, to: STATUS_LABELS[c.to] || c.to } : c);
+  await logActivity(req, {
+    action: "status", entity: "order", entityId: data.id, changes,
+    summary: `Order "${data.product_name}" → ${STATUS_LABELS[status]}${date ? ` (date ${date})` : ""}`
+  });
   res.json(withMoney(data));
 }));
 
 router.delete("/:id", asyncRoute(async (req, res) => {
+  const { data: before } = await db.from("orders").select("product_name, ebay_order_no")
+    .eq("id", req.params.id).eq("user_id", req.user.id).maybeSingle();
   const { error } = await db.from("orders").delete()
     .eq("id", req.params.id).eq("user_id", req.user.id);
   check(error);
+  if (before) {
+    await logActivity(req, {
+      action: "delete", entity: "order", entityId: req.params.id,
+      summary: `Deleted order "${before.product_name}"${before.ebay_order_no ? ` (#${before.ebay_order_no})` : ""}`
+    });
+  }
   res.status(204).end();
 }));
 

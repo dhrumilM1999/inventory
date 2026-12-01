@@ -9,6 +9,8 @@ import Orders from "./pages/Orders";
 import Manufacturers from "./pages/Manufacturers";
 import Accounts from "./pages/Accounts";
 import Settings from "./pages/Settings";
+import SharedActivityLog from "./pages/ActivityLog";
+import { api } from "./lib/api";
 
 const PAGES = [
   { key: "dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, component: Dashboard },
@@ -44,11 +46,14 @@ function Login({ onLogin }) {
       if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({ email, password });
         if (error) throw error;
-        if (data.session) onLogin(data.session);
-        else setMessage("Account created. Check your email to confirm, then sign in.");
+        if (data.session) {
+          api.logSession("signup").catch(() => {});
+          onLogin(data.session);
+        } else setMessage("Account created. Check your email to confirm, then sign in.");
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        api.logSession("login").catch(() => {}); // activity log; never blocks sign-in
         onLogin(data.session);
       }
     } catch (error) {
@@ -169,9 +174,21 @@ function Shell({ session, onLogout }) {
   );
 }
 
+const sharedTokenFromHash = () => {
+  const match = /^#log\/([A-Za-z0-9_-]{20,100})$/.exec(window.location.hash);
+  return match ? match[1] : null;
+};
+
 export default function App() {
   const [session, setSession] = useState(null);
   const [checking, setChecking] = useState(true);
+  const [sharedToken, setSharedToken] = useState(sharedTokenFromHash);
+
+  useEffect(() => {
+    const onHash = () => setSharedToken(sharedTokenFromHash());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   useEffect(() => {
     if (!supabaseConfigured) { setChecking(false); return; }
@@ -186,9 +203,13 @@ export default function App() {
   }, []);
 
   async function logout() {
+    await api.logSession("logout").catch(() => {});
     await supabase.auth.signOut();
     setSession(null);
   }
+
+  // Private activity-log link: /#log/<token> works without signing in.
+  if (sharedToken) return <SharedActivityLog token={sharedToken} />;
 
   if (!supabaseConfigured) {
     return (

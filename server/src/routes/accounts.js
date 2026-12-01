@@ -2,6 +2,7 @@ const express = require("express");
 const { supabaseAdmin: db } = require("../config/supabase");
 const { asyncRoute, check, pick, required, HttpError } = require("../lib/http");
 const { summarize, orderMoney, monthRange } = require("../lib/calc");
+const { logActivity, diff } = require("../lib/activity");
 
 const router = express.Router();
 const FIELDS = { text: ["name", "holder_name", "holder_phone"] };
@@ -21,23 +22,33 @@ router.post("/", asyncRoute(async (req, res) => {
   const { data, error } = await db.from("ebay_accounts")
     .insert({ ...row, user_id: req.user.id }).select(COLS).single();
   check(error);
+  await logActivity(req, { action: "create", entity: "account", entityId: data.id, summary: `Added eBay account "${data.name}"` });
   res.status(201).json(data);
 }));
 
 router.put("/:id", asyncRoute(async (req, res) => {
   const row = pick(req.body, FIELDS);
   if ("name" in row) required(row.name, "Account name");
+  const { data: before } = await db.from("ebay_accounts").select(COLS)
+    .eq("id", req.params.id).eq("user_id", req.user.id).maybeSingle();
   const { data, error } = await db.from("ebay_accounts").update(row)
     .eq("id", req.params.id).eq("user_id", req.user.id).select(COLS).maybeSingle();
   check(error);
   if (!data) throw new HttpError(404, "Account not found.");
+  const changes = diff(before, row);
+  if (changes.length) {
+    await logActivity(req, { action: "update", entity: "account", entityId: data.id, changes, summary: `Edited eBay account "${data.name}"` });
+  }
   res.json(data);
 }));
 
 router.delete("/:id", asyncRoute(async (req, res) => {
+  const { data: before } = await db.from("ebay_accounts").select("name")
+    .eq("id", req.params.id).eq("user_id", req.user.id).maybeSingle();
   const { error } = await db.from("ebay_accounts").delete()
     .eq("id", req.params.id).eq("user_id", req.user.id);
   check(error);
+  if (before) await logActivity(req, { action: "delete", entity: "account", entityId: req.params.id, summary: `Deleted eBay account "${before.name}"` });
   res.status(204).end();
 }));
 

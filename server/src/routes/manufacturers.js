@@ -2,6 +2,7 @@ const express = require("express");
 const { supabaseAdmin: db } = require("../config/supabase");
 const { asyncRoute, check, pick, required, HttpError } = require("../lib/http");
 const { num, round2 } = require("../lib/calc");
+const { logActivity, diff } = require("../lib/activity");
 
 const router = express.Router();
 const FIELDS = { text: ["name", "phone"] };
@@ -49,23 +50,33 @@ router.post("/", asyncRoute(async (req, res) => {
   const { data, error } = await db.from("manufacturers")
     .insert({ ...row, user_id: req.user.id }).select().single();
   check(error);
+  await logActivity(req, { action: "create", entity: "manufacturer", entityId: data.id, summary: `Added manufacturer "${data.name}"` });
   res.status(201).json(data);
 }));
 
 router.put("/:id", asyncRoute(async (req, res) => {
   const row = pick(req.body, FIELDS);
   if ("name" in row) required(row.name, "Manufacturer name");
+  const { data: before } = await db.from("manufacturers").select("*")
+    .eq("id", req.params.id).eq("user_id", req.user.id).maybeSingle();
   const { data, error } = await db.from("manufacturers").update(row)
     .eq("id", req.params.id).eq("user_id", req.user.id).select().maybeSingle();
   check(error);
   if (!data) throw new HttpError(404, "Manufacturer not found.");
+  const changes = diff(before, row);
+  if (changes.length) {
+    await logActivity(req, { action: "update", entity: "manufacturer", entityId: data.id, changes, summary: `Edited manufacturer "${data.name}"` });
+  }
   res.json(data);
 }));
 
 router.delete("/:id", asyncRoute(async (req, res) => {
+  const { data: before } = await db.from("manufacturers").select("name")
+    .eq("id", req.params.id).eq("user_id", req.user.id).maybeSingle();
   const { error } = await db.from("manufacturers").delete()
     .eq("id", req.params.id).eq("user_id", req.user.id);
   check(error);
+  if (before) await logActivity(req, { action: "delete", entity: "manufacturer", entityId: req.params.id, summary: `Deleted manufacturer "${before.name}"` });
   res.status(204).end();
 }));
 
@@ -104,7 +115,7 @@ router.post("/:id/payments", asyncRoute(async (req, res) => {
   if (!(row.amount_inr > 0)) throw new HttpError(400, "Amount must be above 0.");
   if (row.mode && !PAYMENT_MODES.includes(row.mode)) throw new HttpError(400, "Invalid payment mode.");
 
-  const { data: manufacturer, error: findError } = await db.from("manufacturers").select("id")
+  const { data: manufacturer, error: findError } = await db.from("manufacturers").select("id, name")
     .eq("id", req.params.id).eq("user_id", req.user.id).maybeSingle();
   check(findError);
   if (!manufacturer) throw new HttpError(404, "Manufacturer not found.");
@@ -112,13 +123,25 @@ router.post("/:id/payments", asyncRoute(async (req, res) => {
   const { data, error } = await db.from("manufacturer_payments")
     .insert({ ...row, manufacturer_id: manufacturer.id, user_id: req.user.id }).select().single();
   check(error);
+  await logActivity(req, {
+    action: "payment", entity: "payment", entityId: data.id,
+    summary: `Payment ₹${Number(data.amount_inr).toLocaleString("en-IN")} to ${manufacturer.name} (${data.mode}, ${data.paid_on})${data.note ? ` – ${data.note}` : ""}`
+  });
   res.status(201).json(data);
 }));
 
 router.delete("/:id/payments/:paymentId", asyncRoute(async (req, res) => {
+  const { data: before } = await db.from("manufacturer_payments").select("amount_inr, paid_on, manufacturers(name)")
+    .eq("id", req.params.paymentId).eq("manufacturer_id", req.params.id).eq("user_id", req.user.id).maybeSingle();
   const { error } = await db.from("manufacturer_payments").delete()
     .eq("id", req.params.paymentId).eq("manufacturer_id", req.params.id).eq("user_id", req.user.id);
   check(error);
+  if (before) {
+    await logActivity(req, {
+      action: "delete", entity: "payment", entityId: req.params.paymentId,
+      summary: `Deleted payment ₹${Number(before.amount_inr).toLocaleString("en-IN")} to ${before.manufacturers?.name || "manufacturer"} (${before.paid_on})`
+    });
+  }
   res.status(204).end();
 }));
 
