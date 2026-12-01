@@ -23,7 +23,11 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "1mb" }));
 
-app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+// RENDER_GIT_COMMIT is set by Render; shows which commit is live.
+app.get("/api/health", (_req, res) => res.json({
+  status: "ok",
+  version: (process.env.RENDER_GIT_COMMIT || "local").slice(0, 7)
+}));
 
 // Everything below needs a signed-in user.
 app.use("/api", requireAuth);
