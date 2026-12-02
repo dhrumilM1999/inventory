@@ -10,7 +10,7 @@ const DEFAULT_LATE_DAYS = 7;
 
 // Optional features: all off until switched on in Settings.
 // Turning one off only hides it; saved data is kept.
-const FEATURES = ["late_alerts", "photos", "jewelry", "refunds", "settlement", "reports", "auto_rate", "statements"];
+const FEATURES = ["late_alerts", "photos", "jewelry", "refunds", "settlement", "reports", "auto_rate", "statements", "team"];
 
 // ---- Automatic $→₹ rate (optional feature) ----------------------------------
 // Market rate from a free public source (no key, no user data sent),

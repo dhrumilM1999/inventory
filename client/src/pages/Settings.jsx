@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, BarChart3, Ban, Camera, FileText, Copy, ExternalLink, Gem, HandCoins, Link2, MessageCircle, RefreshCw, RotateCcw, ShieldCheck, TrendingUp } from "lucide-react";
+import { AlertTriangle, BarChart3, Ban, Camera, FileText, Users, Copy, ExternalLink, Gem, HandCoins, Link2, MessageCircle, RefreshCw, RotateCcw, ShieldCheck, TrendingUp } from "lucide-react";
 import { api } from "../lib/api";
 import { PageHeader, Field, Loading, ErrorBanner, Switch, useLoad, useSubmit } from "../components/ui";
 
@@ -20,7 +20,9 @@ const FEATURES = [
   { group: "Hisab & paisa", key: "statements", icon: FileText, title: "Monthly eBay charges",
     text: "Add charges from eBay's monthly financial statement that are not on one order (other fees, shipping labels, claims, disputes…). They come off that month's payout and profit." },
   { group: "Hisab & paisa", key: "auto_rate", icon: TrendingUp, title: "Automatic $→₹ rate",
-    text: "Fetches the market rate twice a day and uses it as the default for new orders. You can take off a few % for bank / Payoneer charges." }
+    text: "Fetches the market rate twice a day and uses it as the default for new orders. You can take off a few % for bank / Payoneer charges." },
+  { group: "Team", key: "team", icon: Users, title: "Team",
+    text: "Make or join a team with an invite code. Everyone keeps their own login and data; the team sees each other's orders (product, status, eBay account, khata) but never any money." }
 ];
 const GROUPS = [...new Set(FEATURES.map(f => f.group))];
 

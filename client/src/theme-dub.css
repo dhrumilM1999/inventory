@@ -232,3 +232,24 @@ body:has(.auth-shell){background:#fff}
 .statement-head strong{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500}
 .statement-head span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 .statement-card .money-list{margin:10px 0 0}
+
+/* ---- Team (optional feature) ---- */
+.team-intro{display:flex;gap:8px;align-items:flex-start;margin:0 0 16px;line-height:1.5}
+.team-intro svg{flex:none;margin-top:2px;color:var(--green)}
+.team-top .panel{display:flex;flex-direction:column;gap:12px}
+.team-top .ghost-btn.danger{align-self:flex-start}
+.team-code{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px dashed var(--line);border-radius:var(--radius);background:var(--mist)}
+.team-code .mono{font-size:22px;font-weight:600;letter-spacing:.12em;flex:1}
+.team-counts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:12px 0}
+.team-count{width:100%;border:1px solid var(--line);border-radius:var(--radius);border-collapse:separate;border-spacing:0}
+.team-count caption{text-align:left;font-weight:500;font-size:13px;padding:0 2px 6px;color:var(--ink-2)}
+.team-count th,.team-count td{padding:8px 10px;font-size:13px;border-bottom:1px solid var(--line)}
+.team-count tbody tr:last-child td{border-bottom:0}
+.team-count .num{text-align:right;font-variant-numeric:tabular-nums}
+.team-order-list{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column}
+.team-order-list li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.team-order-list li:last-child{border-bottom:0}
+.team-order-list li>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.team-order-list strong{font-weight:500;overflow-wrap:anywhere}
+.team-order-list span{font-size:12px;color:var(--muted)}
+.ledger-usd{display:block;font-size:11px;font-weight:400;color:var(--muted);text-align:right}

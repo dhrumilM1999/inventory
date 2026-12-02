@@ -49,6 +49,15 @@ export const api = {
   deleteSettlement: (id, entryId) => del(`/accounts/${id}/settlement/${entryId}`),
 
   reports: year => get("/reports", { year }),
+
+  team: () => get("/team"),
+  createTeam: body => post("/team", body),
+  joinTeam: body => post("/team/join", body),
+  updateTeam: body => put("/team", body),
+  updateTeamMe: body => put("/team/me", body),
+  removeTeamMember: userId => del(`/team/members/${userId}`),
+  leaveTeam: () => post("/team/leave", {}),
+  teamOrders: params => get("/team/orders", params),
   saveStatement: (id, body) => put(`/accounts/${id}/statement`, body),
   deleteStatement: (id, month) => http.delete(`/accounts/${id}/statement`, { params: { month } }).then(r => r.data),
 

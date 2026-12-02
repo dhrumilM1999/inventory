@@ -82,7 +82,7 @@ router.get("/:id/report", asyncRoute(async (req, res) => {
 // Payout lands in the holder's bank. Balance the holder still has to send you:
 //   payout in ₹ (all non-cancelled orders, at each order's rate)
 //   - money they sent you - money they kept (their share) + money you sent them
-const ENTRY_TYPES = { received: "Holder sent you", paid: "You paid holder", kept: "Holder kept" };
+const ENTRY_TYPES = { received: "Money received", paid: "You paid holder", kept: "Holder kept" };
 
 async function holderBalances(userId) {
   const [ordersResult, entriesResult, allCharges] = await Promise.all([
@@ -120,7 +120,7 @@ async function ownedAccount(userId, id) {
 async function settlement(userId, account) {
   const [balances, entries] = await Promise.all([
     holderBalances(userId),
-    db.from("account_settlements").select("id, type, amount_inr, on_date, note, created_at")
+    db.from("account_settlements").select("id, type, amount_inr, amount_usd, usd_inr_rate, ref, on_date, note, created_at")
       .eq("user_id", userId).eq("account_id", account.id)
       .order("on_date", { ascending: false }).order("created_at", { ascending: false })
   ]);
@@ -140,14 +140,25 @@ router.post("/:id/settlement", asyncRoute(async (req, res) => {
   const account = await ownedAccount(req.user.id, req.params.id);
   const type = req.body.type;
   if (!ENTRY_TYPES[type]) throw new HttpError(400, "Choose what kind of entry this is.");
-  const row = pick(req.body, { numbers: { amount_inr: null }, dates: ["on_date"], text: ["note"] });
+  const row = pick(req.body, {
+    numbers: { amount_inr: null, amount_usd: null, usd_inr_rate: null }, dates: ["on_date"], text: ["note", "ref"]
+  });
+  // Entered in $ (e.g. an eBay payout): ₹ = $ × rate.
+  if (row.amount_usd != null) {
+    if (!(row.amount_usd > 0)) throw new HttpError(400, "Amount ($) must be above 0.");
+    if (!(row.usd_inr_rate > 0)) throw new HttpError(400, "Enter the $ → ₹ rate.");
+    row.amount_inr = round2(row.amount_usd * row.usd_inr_rate);
+  } else {
+    row.usd_inr_rate = null;
+  }
   if (!(row.amount_inr > 0)) throw new HttpError(400, "Amount must be above 0.");
+  if (row.ref && row.ref.length > 80) throw new HttpError(400, "Payout ID / ref can be at most 80 letters.");
   const { error } = await db.from("account_settlements")
     .insert({ ...row, type, account_id: account.id, user_id: req.user.id });
   check(error);
   await logActivity(req, {
     action: "create", entity: "account", entityId: account.id,
-    summary: `Settlement "${account.name}": ${ENTRY_TYPES[type]} ₹${row.amount_inr}${row.note ? ` (${row.note})` : ""}`
+    summary: `Settlement "${account.name}": ${ENTRY_TYPES[type]} ₹${row.amount_inr}${row.amount_usd ? ` ($${row.amount_usd} at ${row.usd_inr_rate})` : ""}${row.ref ? ` · ${row.ref}` : ""}${row.note ? ` (${row.note})` : ""}`
   });
   res.status(201).json(await settlement(req.user.id, account));
 }));

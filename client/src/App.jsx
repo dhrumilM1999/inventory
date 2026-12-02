@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  BarChart3, CheckCircle2, ClipboardList, Factory, LayoutDashboard, LogOut, Settings as SettingsIcon, ShieldCheck, Store
+  BarChart3, CheckCircle2, ClipboardList, Factory, LayoutDashboard, LogOut, Settings as SettingsIcon, ShieldCheck, Store, Users
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 import { Logo, LogoMark, PipelineArt } from "./components/Logo";
@@ -10,6 +10,7 @@ import Manufacturers from "./pages/Manufacturers";
 import Accounts from "./pages/Accounts";
 import Settings from "./pages/Settings";
 import Reports from "./pages/Reports";
+import Team from "./pages/Team";
 import SharedActivityLog from "./pages/ActivityLog";
 import { api } from "./lib/api";
 
@@ -19,6 +20,7 @@ const PAGES = [
   { key: "manufacturers", label: "Manufacturers", short: "Khata", icon: Factory, component: Manufacturers },
   { key: "accounts", label: "eBay accounts", short: "Accounts", icon: Store, component: Accounts },
   { key: "reports", label: "Reports", short: "Reports", icon: BarChart3, component: Reports, feature: "reports" },
+  { key: "team", label: "Team", short: "Team", icon: Users, component: Team, feature: "team" },
   { key: "settings", label: "Settings", short: "Settings", icon: SettingsIcon, component: Settings }
 ];
 

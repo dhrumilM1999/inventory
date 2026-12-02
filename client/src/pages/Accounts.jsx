@@ -170,7 +170,7 @@ export default function Accounts({ settings }) {
         )}
 
       {settling && (
-        <SettlementModal account={settling} onClose={() => setSettling(null)} onChanged={balances.reload} />
+        <SettlementModal account={settling} rate={settings?.usd_inr_rate || 85} onClose={() => setSettling(null)} onChanged={balances.reload} />
       )}
       {editing && (
         <AccountForm

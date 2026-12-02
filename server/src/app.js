@@ -6,6 +6,7 @@ const orderRoutes = require("./routes/orders");
 const { router: photoRoutes } = require("./routes/photos");
 const { router: accountRoutes } = require("./routes/accounts");
 const reportRoutes = require("./routes/reports");
+const teamRoutes = require("./routes/team");
 const { router: manufacturerRoutes } = require("./routes/manufacturers");
 const { router: settingsRoutes } = require("./routes/settings");
 const { router: ebayRoutes, publicRouter: ebayPublicRoutes } = require("./routes/ebay");
@@ -52,6 +53,7 @@ app.use("/api/orders/:orderId/photos", photoRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/accounts", accountRoutes);
 app.use("/api/reports", reportRoutes);
+app.use("/api/team", teamRoutes);
 app.use("/api/manufacturers", manufacturerRoutes);
 app.use("/api/settings", settingsRoutes);
 
