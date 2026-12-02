@@ -54,6 +54,23 @@ export function whatsappLink(phone, text) {
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
+// ---- eBay order money, as on eBay's order page ------------------------------
+// Order total - sales tax - retail delivery fees - transaction fees - ad fee - other = order earnings.
+export const EBAY_PARTS = [
+  { key: "order_total_usd", label: "Order total", hint: "What the buyer paid", placeholder: "248.71" },
+  { key: "tax_usd", label: "Sales tax", hint: "eBay collected from buyer", minus: true, placeholder: "18.40" },
+  { key: "delivery_fee_usd", label: "Retail delivery fees", hint: "eBay collected from buyer", minus: true, placeholder: "0.31" },
+  { key: "transaction_fee_usd", label: "Transaction fees", minus: true, placeholder: "36.96" },
+  { key: "ad_fee_usd", label: "Ad fee", hint: "Ad Fee General / Promoted listing", minus: true, placeholder: "34.82" },
+  { key: "other_fee_usd", label: "Other eBay fees", hint: "Anything else on the order", minus: true, placeholder: "0" }
+];
+export function orderEarnings(values) {
+  const n = key => Number(values?.[key] || 0);
+  const sale = n("order_total_usd") - n("tax_usd") - n("delivery_fee_usd");
+  const fees = n("transaction_fee_usd") + n("ad_fee_usd") + n("other_fee_usd");
+  return { sale, fees, earnings: sale - fees };
+}
+
 // ---- Optional feature: late order alerts --------------------------------
 const DAY = 864e5;
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;

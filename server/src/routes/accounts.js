@@ -3,6 +3,7 @@ const { supabaseAdmin: db } = require("../config/supabase");
 const { asyncRoute, check, pick, required, HttpError } = require("../lib/http");
 const { summarize, orderMoney, monthRange, num, round2 } = require("../lib/calc");
 const { logActivity, diff } = require("../lib/activity");
+const { statements, applyCharges, withCharges, STATEMENT_FIELDS } = require("../lib/charges");
 
 const router = express.Router();
 const FIELDS = { text: ["name", "holder_name", "holder_phone"] };
@@ -66,11 +67,13 @@ router.get("/:id/report", asyncRoute(async (req, res) => {
     .gte("order_date", range.from).lt("order_date", range.to)
     .order("order_date");
   check(error);
+  const [statement] = await statements(req.user.id, { fromMonth: range.month, toMonth: range.month, accountId: account.id });
 
   res.json({
     account,
     month: range.month,
-    totals: summarize(orders),
+    statement: statement || null,
+    totals: applyCharges(summarize(orders), statement ? [statement] : []),
     orders: orders.map(order => ({ ...order, ...orderMoney(order) }))
   });
 }));
@@ -82,10 +85,11 @@ router.get("/:id/report", asyncRoute(async (req, res) => {
 const ENTRY_TYPES = { received: "Holder sent you", paid: "You paid holder", kept: "Holder kept" };
 
 async function holderBalances(userId) {
-  const [ordersResult, entriesResult] = await Promise.all([
+  const [ordersResult, entriesResult, allCharges] = await Promise.all([
     db.from("orders").select("account_id, sale_usd, fee_usd, refund_usd, usd_inr_rate, status")
       .eq("user_id", userId).neq("status", "cancelled"),
-    db.from("account_settlements").select("account_id, type, amount_inr").eq("user_id", userId)
+    db.from("account_settlements").select("account_id, type, amount_inr").eq("user_id", userId),
+    statements(userId)
   ]);
   check(ordersResult.error);
   check(entriesResult.error);
@@ -96,6 +100,7 @@ async function holderBalances(userId) {
     item.orders += 1;
     item.payout_inr += orderMoney(order).net_inr;
   }
+  for (const s of allCharges) entry(s.account_id).payout_inr -= s.charges_total_inr;
   for (const e of entriesResult.data) entry(e.account_id)[`${e.type}_inr`] += num(e.amount_inr);
   for (const item of Object.values(map)) {
     for (const key of ["payout_inr", "received_inr", "paid_inr", "kept_inr"]) item[key] = round2(item[key]);
@@ -159,6 +164,46 @@ router.delete("/:id/settlement/:entryId", asyncRoute(async (req, res) => {
     summary: `Settlement "${account.name}": removed ${ENTRY_TYPES[entry.type]} ₹${entry.amount_inr}`
   });
   res.json(await settlement(req.user.id, account));
+}));
+
+// ---- Monthly eBay statement charges (optional feature) ------------------------
+// One row per account and month: charges from eBay's financial statement that
+// are not tied to one order. They come off that month's payout and profit.
+router.put("/:id/statement", asyncRoute(async (req, res) => {
+  const account = await ownedAccount(req.user.id, req.params.id);
+  const month = String(req.body.month || "");
+  if (!/^\d{4}-\d{2}$/.test(month)) throw new HttpError(400, "Pick a month.");
+  const numbers = Object.fromEntries([...STATEMENT_FIELDS, "adjustment_usd"].map(key => [key, 0]));
+  const row = pick(req.body, { numbers: { ...numbers, usd_inr_rate: null }, text: ["note"] });
+  for (const key of STATEMENT_FIELDS) if (row[key] < 0) throw new HttpError(400, "Enter charges as positive amounts.");
+  if (!(row.usd_inr_rate > 0)) throw new HttpError(400, "Rate must be above 0.");
+
+  const { data: before } = await db.from("ebay_statements").select("*")
+    .eq("user_id", req.user.id).eq("account_id", account.id).eq("month", month).maybeSingle();
+  const { data, error } = await db.from("ebay_statements").upsert({
+    ...row, user_id: req.user.id, account_id: account.id, month, updated_at: new Date().toISOString()
+  }, { onConflict: "user_id,account_id,month" }).select("*").single();
+  check(error);
+  const changes = diff(before || {}, row);
+  if (changes.length) {
+    await logActivity(req, {
+      action: before ? "update" : "create", entity: "account", entityId: account.id, changes,
+      summary: `eBay charges for ${month} – "${account.name}": $${withCharges(data).charges_total_usd}`
+    });
+  }
+  res.json(withCharges(data));
+}));
+
+router.delete("/:id/statement", asyncRoute(async (req, res) => {
+  const account = await ownedAccount(req.user.id, req.params.id);
+  const month = String(req.query.month || "");
+  const { data, error } = await db.from("ebay_statements").delete()
+    .eq("user_id", req.user.id).eq("account_id", account.id).eq("month", month).select("id").maybeSingle();
+  check(error);
+  if (data) {
+    await logActivity(req, { action: "delete", entity: "account", entityId: account.id, summary: `Removed eBay charges for ${month} – "${account.name}"` });
+  }
+  res.status(204).end();
 }));
 
 module.exports = { router, holderBalances };

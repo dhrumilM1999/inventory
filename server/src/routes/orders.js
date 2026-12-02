@@ -5,6 +5,7 @@ const { STATUSES, orderMoney } = require("../lib/calc");
 const { getSettings } = require("./settings");
 const { logActivity, diff, idNamers } = require("../lib/activity");
 const { photoPaths, removeFiles } = require("./photos");
+const { withSaleAndFees } = require("../lib/charges");
 
 const STATUS_LABELS = {
   received: "Order received", with_manufacturer: "With manufacturer", ready: "Product ready",
@@ -19,7 +20,9 @@ const FIELDS = {
     "metal", "carat", "shape", "ring_size", "stone"
   ],
   numbers: {
-    sale_usd: 0, fee_usd: 0, usd_inr_rate: null,
+    // eBay order page breakdown; sale_usd / fee_usd are worked out from it.
+    order_total_usd: 0, tax_usd: 0, delivery_fee_usd: 0, transaction_fee_usd: 0, ad_fee_usd: 0, other_fee_usd: 0,
+    usd_inr_rate: null,
     making_inr: 0, shipping_inr: 0, packing_inr: 0, other_inr: 0,
     refund_usd: 0, return_inr: 0
   },
@@ -75,7 +78,7 @@ router.get("/:id", asyncRoute(async (req, res) => {
 }));
 
 router.post("/", asyncRoute(async (req, res) => {
-  const row = pick(req.body, FIELDS);
+  const row = withSaleAndFees(pick(req.body, FIELDS));
   required(row.account_id, "eBay account");
   required(row.product_name, "Product name");
   await assertOwned(req.user.id, row);
@@ -97,7 +100,7 @@ router.post("/", asyncRoute(async (req, res) => {
 }));
 
 router.put("/:id", asyncRoute(async (req, res) => {
-  const row = pick(req.body, FIELDS);
+  let row = pick(req.body, FIELDS);
   if ("account_id" in row) required(row.account_id, "eBay account");
   if ("product_name" in row) required(row.product_name, "Product name");
   if ("usd_inr_rate" in row && !(row.usd_inr_rate > 0)) throw new HttpError(400, "Rate must be above 0.");
@@ -105,6 +108,7 @@ router.put("/:id", asyncRoute(async (req, res) => {
 
   const { data: before } = await db.from("orders").select("*")
     .eq("id", req.params.id).eq("user_id", req.user.id).maybeSingle();
+  row = withSaleAndFees(row, before);
   const { data, error } = await db.from("orders")
     .update({ ...row, updated_at: new Date().toISOString() })
     .eq("id", req.params.id).eq("user_id", req.user.id).select(SELECT).maybeSingle();

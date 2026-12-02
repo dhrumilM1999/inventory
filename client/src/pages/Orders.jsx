@@ -2,7 +2,8 @@ import { Fragment, useMemo, useState } from "react";
 import { Plus, Search, ClipboardList, Pencil, Trash2, Check, Ban, RotateCcw, MessageCircle } from "lucide-react";
 import { api } from "../lib/api";
 import {
-  usd, inr, shortDate, today, STATUSES, nextStatus, lateInfo, SPEC_FIELDS, manufacturerMessage, whatsappLink
+  usd, inr, shortDate, today, STATUSES, nextStatus, lateInfo, SPEC_FIELDS, manufacturerMessage, whatsappLink,
+  EBAY_PARTS, orderEarnings
 } from "../lib/format";
 import {
   PageHeader, Modal, Field, StatusBadge, LateTag, Empty, Loading, ErrorBanner, useLoad, useForm, useSubmit
@@ -185,8 +186,7 @@ function OrderForm({ order, lists, onClose, onSaved }) {
     customer_name: order?.customer_name || "",
     customer_country: order?.customer_country || "",
     order_date: order?.order_date || today(),
-    sale_usd: order?.sale_usd ?? "",
-    fee_usd: order?.fee_usd ?? "",
+    ...Object.fromEntries(EBAY_PARTS.map(p => [p.key, Number(order?.[p.key]) ? order[p.key] : ""])),
     usd_inr_rate: order?.usd_inr_rate ?? settings.usd_inr_rate,
     making_inr: order?.making_inr ?? "",
     shipping_inr: order?.shipping_inr ?? "",
@@ -203,7 +203,7 @@ function OrderForm({ order, lists, onClose, onSaved }) {
 
   const preview = useMemo(() => {
     const n = key => Number(values[key] || 0);
-    const netUsd = n("sale_usd") - n("fee_usd") - n("refund_usd");
+    const netUsd = orderEarnings(values).earnings - n("refund_usd");
     const netInr = netUsd * n("usd_inr_rate");
     const cost = n("making_inr") + n("shipping_inr") + n("packing_inr") + n("other_inr") + n("return_inr");
     return { netUsd, netInr, cost, profit: netInr - cost };
@@ -269,14 +269,16 @@ function OrderForm({ order, lists, onClose, onSaved }) {
           </>
         )}
 
-        <h4 className="form-section">eBay money ($)</h4>
+        <h4 className="form-section">eBay money ($) <span className="optional">as on the eBay order page</span></h4>
         <div className="grid-3">
-          <Field label="Sale price ($)">
-            <input type="number" step="0.01" min="0" value={values.sale_usd} onChange={set("sale_usd")} placeholder="1500" />
-          </Field>
-          <Field label="eBay fees & charges ($)">
-            <input type="number" step="0.01" min="0" value={values.fee_usd} onChange={set("fee_usd")} placeholder="500" />
-          </Field>
+          {EBAY_PARTS.map(p => (
+            <Field key={p.key} label={`${p.minus ? "− " : ""}${p.label}`} hint={p.hint}>
+              <input type="number" step="0.01" min="0" value={values[p.key]} onChange={set(p.key)} placeholder={p.placeholder} inputMode="decimal" />
+            </Field>
+          ))}
+        </div>
+        <p className="earnings-line">Order earnings <b>{usd(orderEarnings(values).earnings)}</b></p>
+        <div className="grid-3">
           <Field label="$ → ₹ rate" hint="Default comes from Settings">
             <input type="number" step="0.0001" min="0.0001" value={values.usd_inr_rate} onChange={set("usd_inr_rate")} required />
           </Field>
@@ -417,10 +419,11 @@ function OrderDetail({ order, settings, onClose, onEdit, onChanged, onDeleted })
         <section>
           <h4 className="form-section">Money</h4>
           <dl className="money-list">
-            <dt>Sale price</dt><dd>{usd(order.sale_usd)}</dd>
-            <dt>eBay fees</dt><dd>− {usd(order.fee_usd)}</dd>
+            {EBAY_PARTS.filter(p => !p.minus || Number(order[p.key]) > 0).map(p => (
+              <Fragment key={p.key}><dt>{p.label}</dt><dd>{p.minus ? "− " : ""}{usd(order[p.key])}</dd></Fragment>
+            ))}
             {Number(order.refund_usd) > 0 && <><dt>Refund to buyer</dt><dd>− {usd(order.refund_usd)}</dd></>}
-            <dt className="strong">Payout</dt><dd className="strong">{usd(order.net_usd)}</dd>
+            <dt className="strong">Order earnings</dt><dd className="strong">{usd(order.net_usd)}</dd>
             <dt>In ₹ (rate {Number(order.usd_inr_rate)})</dt><dd>{inr(order.net_inr)}</dd>
             <dt>Making charge</dt><dd>− {inr(order.making_inr)}</dd>
             <dt>Shipping</dt><dd>− {inr(order.shipping_inr)}</dd>

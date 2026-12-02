@@ -54,7 +54,7 @@ export default function Dashboard({ go }) {
 
           <section className="stats-grid">
             <Stat label="Orders this month" value={t.orders} detail={`Sales ${usd(t.sale_usd)}`} icon={ClipboardList} tone="blue" />
-            <Stat label="Payout ($)" value={usd(t.net_usd)} detail={`After eBay fees ${usd(t.fee_usd)} · ≈ ${inr(t.net_inr)}`} icon={DollarSign} tone="violet" />
+            <Stat label="Payout ($)" value={usd(t.net_usd)} detail={`After eBay fees ${usd(t.fee_usd)}${t.charges_usd ? ` and statement charges ${usd(t.charges_usd)}` : ""} · ≈ ${inr(t.net_inr)}`} icon={DollarSign} tone="violet" />
             <Stat label="Expenses (₹)" value={inr(t.cost_inr)} detail={`Making ${inr(t.making_inr)} · Shipping ${inr(t.shipping_inr)}`} icon={IndianRupee} tone="amber" />
             <Stat label="Profit (₹)" value={inr(t.profit_inr)} detail="Payout in ₹ minus all expenses" icon={TrendingUp} tone={t.profit_inr < 0 ? "red" : "green"} />
           </section>

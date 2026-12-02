@@ -3,6 +3,7 @@ import { Plus, Store, Pencil, Trash2, MessageCircle, ChevronLeft, ChevronRight, 
 import { api } from "../lib/api";
 import { usd, inr, shortDate, thisMonth, monthLabel, shiftMonth, whatsappLink } from "../lib/format";
 import { SettlementModal, balanceText } from "../components/Settlement";
+import { StatementCard } from "../components/Statement";
 import { HandCoins } from "lucide-react";
 import {
   PageHeader, Modal, Field, Empty, Loading, ErrorBanner, StatusBadge, useLoad, useForm, useSubmit, pressable
@@ -22,6 +23,7 @@ export function accountMessage(report) {
     `Sales: ${usd(totals.sale_usd)}`,
     `eBay fees: ${usd(totals.fee_usd)}`,
     ...(totals.refund_usd ? [`Refunds: ${usd(totals.refund_usd)}`] : []),
+    ...(totals.charges_usd ? [`Other eBay charges (statement): ${usd(totals.charges_usd)}`] : []),
     `Payout: ${usd(totals.net_usd)}`,
     "",
     "Expenses:",
@@ -180,6 +182,7 @@ export default function Accounts({ settings }) {
       {open && (
         <Report
           account={open}
+          settings={settings}
           onClose={() => setOpen(null)}
           onEdit={() => { setEditing(open); setOpen(null); }}
           onDeleted={() => { setOpen(null); list.reload(); }}
@@ -221,7 +224,7 @@ function AccountForm({ account, onClose, onSaved }) {
   );
 }
 
-function Report({ account, onClose, onEdit, onDeleted }) {
+function Report({ account, settings, onClose, onEdit, onDeleted }) {
   const [month, setMonth] = useState(thisMonth());
   const report = useLoad(() => api.accountReport(account.id, month), [account.id, month]);
   const action = useSubmit();
@@ -250,6 +253,11 @@ function Report({ account, onClose, onEdit, onDeleted }) {
             <div><span>eBay fees</span><strong>{usd(data.totals.fee_usd)}</strong></div>
             <div><span>Payout</span><strong>{usd(data.totals.net_usd)}</strong></div>
           </div>
+          {data.totals.charges_usd ? <p className="field-hint">Payout is after {usd(data.totals.charges_usd)} of eBay statement charges.</p> : null}
+          {(settings?.features?.statements || data.statement) && (
+            <StatementCard account={account} month={month} statement={data.statement}
+              rate={settings?.usd_inr_rate || 85} onChanged={report.reload} />
+          )}
           <div className="money-preview">
             <div><span>Making</span><strong>{inr(data.totals.making_inr)}</strong></div>
             <div><span>Shipping</span><strong>{inr(data.totals.shipping_inr)}</strong></div>

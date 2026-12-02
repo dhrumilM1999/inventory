@@ -49,6 +49,8 @@ export const api = {
   deleteSettlement: (id, entryId) => del(`/accounts/${id}/settlement/${entryId}`),
 
   reports: year => get("/reports", { year }),
+  saveStatement: (id, body) => put(`/accounts/${id}/statement`, body),
+  deleteStatement: (id, month) => http.delete(`/accounts/${id}/statement`, { params: { month } }).then(r => r.data),
 
   manufacturers: () => get("/manufacturers"),
   createManufacturer: body => post("/manufacturers", body),

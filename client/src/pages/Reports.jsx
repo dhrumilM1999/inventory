@@ -116,7 +116,9 @@ function MoneyTable({ rows, firstLabel, total, nameOf, showMaking }) {
 const CSV_COLUMNS = [
   ["Order date", o => o.order_date], ["eBay order no", o => o.ebay_order_no], ["Product", o => o.product_name],
   ["eBay account", o => o.ebay_accounts?.name], ["Manufacturer", o => o.manufacturers?.name], ["Status", o => o.status],
-  ["Sale $", o => o.sale_usd], ["eBay fees $", o => o.fee_usd], ["Refund $", o => o.refund_usd], ["Payout $", o => o.net_usd],
+  ["Order total $", o => o.order_total_usd], ["Sales tax $", o => o.tax_usd], ["Retail delivery fees $", o => o.delivery_fee_usd],
+  ["Transaction fees $", o => o.transaction_fee_usd], ["Ad fee $", o => o.ad_fee_usd], ["Other eBay fees $", o => o.other_fee_usd],
+  ["Refund $", o => o.refund_usd], ["Order earnings $", o => o.net_usd],
   ["Rate", o => o.usd_inr_rate], ["Payout Rs", o => o.net_inr], ["Making Rs", o => o.making_inr],
   ["Shipping Rs", o => o.shipping_inr], ["Packing Rs", o => o.packing_inr], ["Return Rs", o => o.return_inr],
   ["Other Rs", o => o.other_inr], ["Total costs Rs", o => o.cost_inr], ["Profit Rs", o => o.profit_inr]
@@ -174,7 +176,7 @@ export default function Reports() {
 
           <section className="stats-grid">
             <Stat label="Orders" value={data.totals.orders} detail={data.cancelled ? `${data.cancelled} cancelled, not counted` : "Cancelled orders not counted"} />
-            <Stat label="Payout ($)" value={usd(data.totals.net_usd)} detail={`Sales ${usd(data.totals.sale_usd)} · fees ${usd(data.totals.fee_usd)}${data.totals.refund_usd ? ` · refunds ${usd(data.totals.refund_usd)}` : ""}`} />
+            <Stat label="Payout ($)" value={usd(data.totals.net_usd)} detail={`Sales ${usd(data.totals.sale_usd)} · fees ${usd(data.totals.fee_usd)}${data.totals.refund_usd ? ` · refunds ${usd(data.totals.refund_usd)}` : ""}${data.totals.charges_usd ? ` · statement charges ${usd(data.totals.charges_usd)}` : ""}`} />
             <Stat label="Costs (₹)" value={inr(data.totals.cost_inr)} detail={`Making ${inr(data.totals.making_inr)} · shipping ${inr(data.totals.shipping_inr)}`} />
             <Stat label="Profit (₹)" value={inr(data.totals.profit_inr)} detail={bestMonth ? `Best month: ${monthLabel(bestMonth.month)}` : ""} />
           </section>

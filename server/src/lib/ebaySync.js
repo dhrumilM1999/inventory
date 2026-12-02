@@ -12,28 +12,47 @@ const money = amount => num(amount?.value);
 
 // Fees for an order from Finances API transactions:
 // selling fees on the SALE + any ad/other charges tied to the order, minus refunds.
+// Split like eBay's order page: transaction fees (on the sale), ad fees, other charges.
 function feesFromTransactions(transactions) {
-  let fees = 0;
+  let transaction = 0;
+  let ad = 0;
+  let other = 0;
   let refunds = 0;
   for (const t of transactions) {
-    if (t.transactionType === "SALE") fees += money(t.totalFeeAmount);
-    else if (t.transactionType === "NON_SALE_CHARGE" && t.bookingEntry === "DEBIT") fees += money(t.amount);
-    else if (t.transactionType === "REFUND") refunds += money(t.amount);
+    if (t.transactionType === "SALE") transaction += money(t.totalFeeAmount);
+    else if (t.transactionType === "NON_SALE_CHARGE" && t.bookingEntry === "DEBIT") {
+      if (/AD|PROMOT/i.test(String(t.feeType || ""))) ad += money(t.amount);
+      else other += money(t.amount);
+    } else if (t.transactionType === "REFUND") refunds += money(t.amount);
   }
-  return { fees: round2(fees), refunds: round2(refunds) };
+  return {
+    transaction: round2(transaction), ad: round2(ad), other: round2(other),
+    fees: round2(transaction + ad + other), refunds: round2(refunds)
+  };
 }
 
 // eBay order JSON -> our order columns (only the fields eBay knows about).
 function mapOrder(order, transactions) {
   const items = order.lineItems || [];
-  const tax = items.reduce((sum, item) =>
-    sum + (item.ebayCollectAndRemitTaxes || []).reduce((s, t) => s + money(t.amount), 0), 0);
+  // eBay collects and pays these for the buyer: sales tax, and retail delivery fees.
+  let tax = 0;
+  let deliveryFee = 0;
+  for (const item of items) {
+    for (const t of item.ebayCollectAndRemitTaxes || []) {
+      if (/DELIVERY/i.test(String(t.taxType || ""))) deliveryFee += money(t.amount);
+      else tax += money(t.amount);
+    }
+  }
   const total = money(order.pricingSummary?.total);
   const currency = order.pricingSummary?.total?.currency || "USD";
 
-  let fee = money(order.totalMarketplaceFee);
+  let split = { transaction: money(order.totalMarketplaceFee), ad: 0, other: 0 };
   let refunds = 0;
-  if (transactions?.length) ({ fees: fee, refunds } = feesFromTransactions(transactions));
+  if (transactions?.length) {
+    const found = feesFromTransactions(transactions);
+    split = found;
+    refunds = found.refunds;
+  }
 
   const shipTo = order.fulfillmentStartInstructions?.[0]?.shippingStep?.shipTo;
   // Earliest ship-by date across the items (eBay's handling-time deadline).
@@ -53,8 +72,14 @@ function mapOrder(order, transactions) {
       customer_name: shipTo?.fullName || null,
       customer_country: shipTo?.contactAddress?.countryCode || null,
       buyer_username: order.buyer?.username || null,
-      sale_usd: Math.max(0, round2(total - tax)),
-      fee_usd: Math.max(0, round2(fee)),
+      order_total_usd: round2(total),
+      tax_usd: round2(tax),
+      delivery_fee_usd: round2(deliveryFee),
+      transaction_fee_usd: round2(split.transaction),
+      ad_fee_usd: round2(split.ad),
+      other_fee_usd: round2(split.other),
+      sale_usd: Math.max(0, round2(total - tax - deliveryFee)),
+      fee_usd: Math.max(0, round2(split.transaction + split.ad + split.other)),
       refund_usd: Math.max(0, round2(refunds))
     },
     title: title.slice(0, 300),

@@ -5,6 +5,7 @@ const { STATUSES, summarize, monthRange, round2 } = require("../lib/calc");
 const { balances } = require("./manufacturers");
 const { getSettings } = require("./settings");
 const { holderBalances } = require("./accounts");
+const { statements, applyCharges } = require("../lib/charges");
 
 const router = express.Router();
 
@@ -13,7 +14,7 @@ router.get("/", asyncRoute(async (req, res) => {
   const userId = req.user.id;
   const range = monthRange(req.query.month);
 
-  const [monthResult, pipelineResult, accountsResult, recentResult, dues, settings] = await Promise.all([
+  const [monthResult, pipelineResult, accountsResult, recentResult, dues, settings, monthCharges] = await Promise.all([
     db.from("orders").select("*").eq("user_id", userId)
       .gte("order_date", range.from).lt("order_date", range.to),
     // Open orders: counted for the pipeline, and checked for late ones in the app.
@@ -24,7 +25,8 @@ router.get("/", asyncRoute(async (req, res) => {
     db.from("orders").select("id, product_name, ebay_order_no, status, order_date, ebay_accounts(name)")
       .eq("user_id", userId).order("updated_at", { ascending: false }).limit(6),
     balances(userId),
-    getSettings(userId)
+    getSettings(userId),
+    statements(userId, { fromMonth: range.month, toMonth: range.month })
   ]);
   check(monthResult.error);
   check(pipelineResult.error);
@@ -37,15 +39,18 @@ router.get("/", asyncRoute(async (req, res) => {
   const accounts = accountsResult.data
     .map(account => ({
       ...account,
-      ...summarize(monthResult.data.filter(o => o.account_id === account.id))
+      ...applyCharges(
+        summarize(monthResult.data.filter(o => o.account_id === account.id)),
+        monthCharges.filter(s => s.account_id === account.id)
+      )
     }))
-    .filter(account => account.orders > 0);
+    .filter(account => account.orders > 0 || account.charges_usd);
 
   const dueTotal = round2(Object.values(dues).reduce((sum, d) => sum + d.due_inr, 0));
 
   res.json({
     month: range.month,
-    totals: summarize(monthResult.data),
+    totals: applyCharges(summarize(monthResult.data), monthCharges),
     pipeline,
     activeOrders: pipelineResult.data.length,
     accounts,
