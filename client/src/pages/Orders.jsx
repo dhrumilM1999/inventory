@@ -1,9 +1,8 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useState } from "react";
 import { Plus, Search, ClipboardList, Pencil, Trash2, Check, Ban, RotateCcw, MessageCircle } from "lucide-react";
 import { api } from "../lib/api";
 import {
-  usd, inr, shortDate, today, STATUSES, nextStatus, lateInfo, SPEC_FIELDS, manufacturerMessage, whatsappLink,
-  EBAY_PARTS, orderEarnings
+  inr, shortDate, today, STATUSES, nextStatus, lateInfo, SPEC_FIELDS, manufacturerMessage, whatsappLink
 } from "../lib/format";
 import {
   PageHeader, Modal, Field, StatusBadge, LateTag, Empty, Loading, ErrorBanner, useLoad, useForm, useSubmit
@@ -103,10 +102,9 @@ export default function Orders({ go }) {
                       {[shortDate(order.order_date), order.ebay_accounts?.name, order.ebay_order_no && `#${order.ebay_order_no}`, order.manufacturers?.name]
                         .filter(Boolean).join(" · ")}
                     </span>
-                    <span className="oc-money">
-                      <span>Payout <b>{usd(order.net_usd)}</b></span>
-                      <b className={order.profit_inr < 0 ? "neg" : "pos"}>{inr(order.profit_inr)}</b>
-                    </span>
+                    {Number(order.making_inr) > 0 && (
+                      <span className="oc-money"><span>Making <b>{inr(order.making_inr)}</b></span></span>
+                    )}
                   </button>
                 </li>
               ))}
@@ -119,7 +117,7 @@ export default function Orders({ go }) {
                 <thead>
                   <tr>
                     <th>Date</th><th>Product</th><th>Account</th><th>Manufacturer</th>
-                    <th>Status</th><th className="num">Payout</th><th className="num">Profit</th>
+                    <th>Status</th><th className="num">Making (₹)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -133,8 +131,7 @@ export default function Orders({ go }) {
                       <td>{order.ebay_accounts?.name}</td>
                       <td>{order.manufacturers?.name || <span className="faint">—</span>}</td>
                       <td><div className="status-cell"><StatusBadge status={order.status} /><LateTag info={lateOf(order)} /></div></td>
-                      <td className="num">{usd(order.net_usd)}</td>
-                      <td className={`num ${order.profit_inr < 0 ? "neg" : "pos"}`}>{inr(order.profit_inr)}</td>
+                      <td className="num">{Number(order.making_inr) ? inr(order.making_inr) : <span className="faint">—</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -186,28 +183,14 @@ function OrderForm({ order, lists, onClose, onSaved }) {
     customer_name: order?.customer_name || "",
     customer_country: order?.customer_country || "",
     order_date: order?.order_date || today(),
-    ...Object.fromEntries(EBAY_PARTS.map(p => [p.key, Number(order?.[p.key]) ? order[p.key] : ""])),
-    usd_inr_rate: order?.usd_inr_rate ?? settings.usd_inr_rate,
-    making_inr: order?.making_inr ?? "",
-    shipping_inr: order?.shipping_inr ?? "",
-    packing_inr: order?.packing_inr ?? "",
-    other_inr: order?.other_inr ?? "",
+    making_inr: Number(order?.making_inr) ? order.making_inr : "",
     notes: order?.notes || "",
     ship_by_date: order?.ship_by_date || "",
-    refund_usd: order?.refund_usd ? order.refund_usd : "",
-    return_inr: order?.return_inr ? order.return_inr : "",
     ...Object.fromEntries(SPEC_FIELDS.map(f => [f.key, order?.[f.key] || ""]))
   });
   const features = settings.features || {};
   const save = useSubmit();
 
-  const preview = useMemo(() => {
-    const n = key => Number(values[key] || 0);
-    const netUsd = orderEarnings(values).earnings - n("refund_usd");
-    const netInr = netUsd * n("usd_inr_rate");
-    const cost = n("making_inr") + n("shipping_inr") + n("packing_inr") + n("other_inr") + n("return_inr");
-    return { netUsd, netInr, cost, profit: netInr - cost };
-  }, [values]);
 
   async function submit(event) {
     event.preventDefault();
@@ -269,57 +252,16 @@ function OrderForm({ order, lists, onClose, onSaved }) {
           </>
         )}
 
-        <h4 className="form-section">eBay money ($) <span className="optional">as on the eBay order page</span></h4>
+        <h4 className="form-section">Manufacturer khata</h4>
         <div className="grid-3">
-          {EBAY_PARTS.map(p => (
-            <Field key={p.key} label={`${p.minus ? "− " : ""}${p.label}`} hint={p.hint}>
-              <input type="number" step="0.01" min="0" value={values[p.key]} onChange={set(p.key)} placeholder={p.placeholder} inputMode="decimal" />
-            </Field>
-          ))}
-        </div>
-        <p className="earnings-line">Order earnings <b>{usd(orderEarnings(values).earnings)}</b></p>
-        <div className="grid-3">
-          <Field label="$ → ₹ rate" hint="Default comes from Settings">
-            <input type="number" step="0.0001" min="0.0001" value={values.usd_inr_rate} onChange={set("usd_inr_rate")} required />
+          <Field label="Making charge (₹)" hint="Goes into the manufacturer's khata">
+            <input type="number" step="0.01" min="0" value={values.making_inr} onChange={set("making_inr")} placeholder="63000" inputMode="decimal" />
           </Field>
-          {(features.refunds || Number(values.refund_usd) > 0) && (
-            <Field label="Refund to buyer ($)" hint="Full or partial refund (optional)">
-              <input type="number" step="0.01" min="0" value={values.refund_usd} onChange={set("refund_usd")} placeholder="0" />
-            </Field>
-          )}
-        </div>
-
-        <h4 className="form-section">Your costs (₹)</h4>
-        <div className="grid-4">
-          <Field label="Making charge">
-            <input type="number" step="0.01" min="0" value={values.making_inr} onChange={set("making_inr")} placeholder="63000" />
-          </Field>
-          <Field label="Shipping / courier">
-            <input type="number" step="0.01" min="0" value={values.shipping_inr} onChange={set("shipping_inr")} />
-          </Field>
-          <Field label="Packing">
-            <input type="number" step="0.01" min="0" value={values.packing_inr} onChange={set("packing_inr")} />
-          </Field>
-          <Field label="Other">
-            <input type="number" step="0.01" min="0" value={values.other_inr} onChange={set("other_inr")} />
-          </Field>
-          {(features.refunds || Number(values.return_inr) > 0) && (
-            <Field label="Return cost" hint="Return shipping, repair… (optional)">
-              <input type="number" step="0.01" min="0" value={values.return_inr} onChange={set("return_inr")} placeholder="0" />
-            </Field>
-          )}
         </div>
 
         <Field label="Notes">
           <textarea rows={2} value={values.notes} onChange={set("notes")} />
         </Field>
-
-        <div className="money-preview">
-          <div><span>Payout</span><strong>{usd(preview.netUsd)}</strong></div>
-          <div><span>Payout in ₹</span><strong>{inr(preview.netInr)}</strong></div>
-          <div><span>Costs</span><strong>{inr(preview.cost)}</strong></div>
-          <div className={preview.profit < 0 ? "neg" : "pos"}><span>Profit</span><strong>{inr(preview.profit)}</strong></div>
-        </div>
 
         <ErrorBanner error={save.error} />
         <div className="form-actions">
@@ -417,22 +359,9 @@ function OrderDetail({ order, settings, onClose, onEdit, onChanged, onDeleted })
         </section>
 
         <section>
-          <h4 className="form-section">Money</h4>
-          <dl className="money-list">
-            {EBAY_PARTS.filter(p => !p.minus || Number(order[p.key]) > 0).map(p => (
-              <Fragment key={p.key}><dt>{p.label}</dt><dd>{p.minus ? "− " : ""}{usd(order[p.key])}</dd></Fragment>
-            ))}
-            {Number(order.refund_usd) > 0 && <><dt>Refund to buyer</dt><dd>− {usd(order.refund_usd)}</dd></>}
-            <dt className="strong">Order earnings</dt><dd className="strong">{usd(order.net_usd)}</dd>
-            <dt>In ₹ (rate {Number(order.usd_inr_rate)})</dt><dd>{inr(order.net_inr)}</dd>
-            <dt>Making charge</dt><dd>− {inr(order.making_inr)}</dd>
-            <dt>Shipping</dt><dd>− {inr(order.shipping_inr)}</dd>
-            <dt>Packing</dt><dd>− {inr(order.packing_inr)}</dd>
-            <dt>Other</dt><dd>− {inr(order.other_inr)}</dd>
-            {Number(order.return_inr) > 0 && <><dt>Return cost</dt><dd>− {inr(order.return_inr)}</dd></>}
-            <dt className="strong">Profit</dt><dd className={`strong ${order.profit_inr < 0 ? "neg" : "pos"}`}>{inr(order.profit_inr)}</dd>
-          </dl>
+          <h4 className="form-section">Details</h4>
           <dl className="info-list">
+            <dt>Making charge</dt><dd>{Number(order.making_inr) ? inr(order.making_inr) : "Not entered"}</dd>
             <dt>Manufacturer</dt><dd>{order.manufacturers?.name || "Not assigned"}</dd>
             {features.late_alerts && order.ship_by_date && <><dt>Ship by</dt><dd>{shortDate(order.ship_by_date)}</dd></>}
             {features.jewelry && SPEC_FIELDS.filter(f => order[f.key]).map(f => (

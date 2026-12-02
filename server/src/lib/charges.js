@@ -32,8 +32,8 @@ const withCharges = s => {
 };
 
 // Statements for a user, optionally limited to months (from/to "YYYY-MM", inclusive) and an account.
-async function statements(userId, { fromMonth, toMonth, accountId } = {}) {
-  let query = db.from("ebay_statements").select("*").eq("user_id", userId);
+async function statements(userId, { fromMonth, toMonth, accountId, table = "ebay_statements" } = {}) {
+  let query = db.from(table).select("*").eq("user_id", userId);
   if (fromMonth) query = query.gte("month", fromMonth);
   if (toMonth) query = query.lte("month", toMonth);
   if (accountId) query = query.eq("account_id", accountId);

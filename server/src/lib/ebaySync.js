@@ -3,7 +3,6 @@ const { supabaseAdmin: db } = require("../config/supabase");
 const ebay = require("./ebay");
 const { round2, num, STATUSES } = require("./calc");
 const { check } = require("./http");
-const { getSettings } = require("../routes/settings");
 
 const FIRST_SYNC_DAYS = 90;
 const OVERLAP_DAYS = 2; // re-read recently changed orders to catch updates
@@ -104,6 +103,11 @@ function statusUpdate(current, mapped, now) {
   return {};
 }
 
+const MONEY_FIELDS = new Set([
+  "order_total_usd", "tax_usd", "delivery_fee_usd", "transaction_fee_usd", "ad_fee_usd", "other_fee_usd",
+  "sale_usd", "fee_usd", "refund_usd"
+]);
+
 async function syncAccount(userId, account) {
   if (!account.refresh_token_enc) throw new ebay.EbayError("Connect this eBay account first.", 400);
   const startedAt = new Date();
@@ -114,8 +118,6 @@ async function syncAccount(userId, account) {
   const token = await ebay.accessTokenFor(account);
   const orders = await ebay.getOrdersSince(token, since.toISOString());
 
-  // getSettings also refreshes the automatic rate when that feature is on.
-  const rate = num((await getSettings(userId)).usd_inr_rate) || 85;
 
   const ids = orders.map(o => o.orderId);
   const existing = new Map();
@@ -128,36 +130,28 @@ async function syncAccount(userId, account) {
 
   let created = 0;
   let updated = 0;
-  let feeFallbacks = 0;
   const now = startedAt.toISOString();
 
   for (const order of orders) {
-    let transactions = null;
-    try {
-      transactions = await ebay.getOrderTransactions(token, order.orderId, account.marketplace_id);
-    } catch {
-      feeFallbacks += 1; // fall back to totalMarketplaceFee from the order
-    }
-    const mapped = mapOrder(order, transactions);
-    const currencyNote = mapped.currency !== "USD" ? `eBay amounts are in ${mapped.currency}.` : null;
+    const mapped = mapOrder(order, null);
+    // Money stays in the separate Hisab app: only order details are saved here.
+    const info = Object.fromEntries(Object.entries(mapped.fields).filter(([key]) => !MONEY_FIELDS.has(key)));
     const row = existing.get(order.orderId);
 
     if (!row) {
       const status = mapped.cancelled ? "cancelled" : mapped.fulfilled ? "shipped" : "received";
       const { error } = await db.from("orders").insert({
-        ...mapped.fields,
+        ...info,
         user_id: userId,
         account_id: account.id,
         source: "ebay",
         product_name: mapped.title,
         order_date: mapped.orderDate,
         ship_by_date: mapped.shipByDate,
-        usd_inr_rate: rate,
         status,
         received_at: mapped.createdAt,
         ...(status === "shipped" ? { shipped_at: now } : {}),
         ...(status === "cancelled" ? { cancelled_at: now } : {}),
-        notes: currencyNote,
         ebay_synced_at: now
       });
       if (error?.code === "23505") continue; // imported by a parallel sync
@@ -165,7 +159,7 @@ async function syncAccount(userId, account) {
       created += 1;
     } else {
       const { error } = await db.from("orders").update({
-        ...mapped.fields,
+        ...info,
         ...statusUpdate(row.status, mapped, now),
         // Fill the ship-by date once; a date you typed yourself is kept.
         ...(!row.ship_by_date && mapped.shipByDate ? { ship_by_date: mapped.shipByDate } : {}),
@@ -181,7 +175,7 @@ async function syncAccount(userId, account) {
     .update({ last_synced_at: now }).eq("id", account.id).eq("user_id", userId);
   check(syncError);
 
-  return { fetched: orders.length, created, updated, feeFallbacks, since: since.toISOString() };
+  return { fetched: orders.length, created, updated, since: since.toISOString() };
 }
 
 module.exports = { syncAccount, mapOrder, feesFromTransactions, statusUpdate };

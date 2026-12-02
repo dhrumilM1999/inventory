@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, BarChart3, Ban, Camera, FileText, Users, Copy, ExternalLink, Gem, HandCoins, Link2, MessageCircle, RefreshCw, RotateCcw, ShieldCheck, TrendingUp } from "lucide-react";
+import { AlertTriangle, Ban, Camera, Users, Copy, ExternalLink, Gem, Link2, MessageCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { api } from "../lib/api";
 import { PageHeader, Field, Loading, ErrorBanner, Switch, useLoad, useSubmit } from "../components/ui";
 
@@ -11,16 +11,6 @@ const FEATURES = [
     text: "Add the reference design and the final product photo to an order, and share them on WhatsApp." },
   { group: "Orders", key: "jewelry", icon: Gem, title: "Jewelry details",
     text: "Metal, carat, shape, ring size and stone on each order, plus a button that sends these details to the manufacturer on WhatsApp." },
-  { group: "Hisab & paisa", key: "settlement", icon: HandCoins, title: "Account holder settlement",
-    text: "A khata for each eBay account holder: payout that reached them, money they sent you, their share, and the balance. Sends a WhatsApp summary." },
-  { group: "Hisab & paisa", key: "refunds", icon: RotateCcw, title: "Refunds & returns",
-    text: "Refund to the buyer ($) and return costs (₹) on an order. Profit takes them off automatically." },
-  { group: "Hisab & paisa", key: "reports", icon: BarChart3, title: "Reports",
-    text: "A Reports page: profit by month with a chart, totals by eBay account and manufacturer, and Excel / PDF download." },
-  { group: "Hisab & paisa", key: "statements", icon: FileText, title: "Monthly eBay charges",
-    text: "Add charges from eBay's monthly financial statement that are not on one order (other fees, shipping labels, claims, disputes…). They come off that month's payout and profit." },
-  { group: "Hisab & paisa", key: "auto_rate", icon: TrendingUp, title: "Automatic $→₹ rate",
-    text: "Fetches the market rate twice a day and uses it as the default for new orders. You can take off a few % for bank / Payoneer charges." },
   { group: "Team", key: "team", icon: Users, title: "Team",
     text: "Make or join a team with an invite code. Everyone keeps their own login and data; the team sees each other's orders (product, status, eBay account, khata) but never any money." }
 ];
@@ -29,15 +19,7 @@ const GROUPS = [...new Set(FEATURES.map(f => f.group))];
 function FeaturesCard({ settings, onSaved }) {
   const save = useSubmit();
   const [days, setDays] = useState(settings.late_after_days);
-  const [cut, setCut] = useState(settings.rate_cut_pct);
   useEffect(() => { setDays(settings.late_after_days); }, [settings.late_after_days]);
-  useEffect(() => { setCut(settings.rate_cut_pct); }, [settings.rate_cut_pct]);
-  function saveCut() {
-    const n = Number(cut || 0);
-    if (n === settings.rate_cut_pct) return;
-    if (n >= 0 && n <= 20) apply({ rate_cut_pct: n });
-    else { setCut(settings.rate_cut_pct); save.setError("Rate cut must be from 0 to 20%."); }
-  }
 
   async function apply(body) {
     const result = await save.run(() => api.saveSettings(body));
@@ -75,16 +57,6 @@ function FeaturesCard({ settings, onSaved }) {
                       onChange={e => setDays(e.target.value)} onBlur={saveDays}
                       onKeyDown={e => e.key === "Enter" && (e.preventDefault(), e.currentTarget.blur())} />
                   </Field>
-                </div>
-              )}
-              {f.key === "auto_rate" && on && (
-                <div className="feature-extra">
-                  <Field label="Take off for bank charges (%)" hint={`Market rate minus this %. Now: 1 USD = ₹${settings.usd_inr_rate}${settings.rate_fetched_at ? ` · updated ${new Date(settings.rate_fetched_at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}`}>
-                    <input type="number" min="0" max="20" step="0.1" value={cut}
-                      onChange={e => setCut(e.target.value)} onBlur={saveCut}
-                      onKeyDown={e => e.key === "Enter" && (e.preventDefault(), e.currentTarget.blur())} />
-                  </Field>
-                  {settings.rate_error && <p className="field-hint neg">Could not fetch the rate just now; using the last one.</p>}
                 </div>
               )}
             </li>
@@ -160,42 +132,12 @@ function ActivityLinkCard() {
 
 export default function Settings({ onSettings }) {
   const settings = useLoad(() => api.settings());
-  const [rate, setRate] = useState("");
-  const [saved, setSaved] = useState(false);
-  const save = useSubmit();
-
-  useEffect(() => { if (settings.data) setRate(settings.data.usd_inr_rate); }, [settings.data]);
-
-  async function submit(event) {
-    event.preventDefault();
-    setSaved(false);
-    const result = await save.run(() => api.saveSettings({ usd_inr_rate: rate }));
-    if (result) { settings.setData(result); onSettings?.(result); setSaved(true); }
-  }
 
   return (
     <>
       <PageHeader eyebrow="SETTINGS" title="Settings" />
       <ErrorBanner error={settings.error} onRetry={settings.reload} />
-      {!settings.data ? <Loading /> : (
-        <section className="panel narrow">
-          <form onSubmit={submit} className="form">
-            <h3>$ → ₹ rate</h3>
-            <p className="muted">Used as the default rate for new orders. Existing orders keep the rate they were saved with; you can change it per order.</p>
-            <Field label="1 USD = ₹" hint={settings.data.features.auto_rate ? "Set automatically (see Extra features below)." : undefined}>
-              <input type="number" step="0.0001" min="0.0001" value={rate} onChange={e => { setRate(e.target.value); setSaved(false); }}
-                required readOnly={settings.data.features.auto_rate} />
-            </Field>
-            <ErrorBanner error={save.error} />
-            <div className="form-actions">
-              {saved && <span className="saved-note">Saved</span>}
-              {!settings.data.features.auto_rate && <button className="primary-btn small" disabled={save.busy}>{save.busy ? "Saving..." : "Save"}</button>}
-            </div>
-          </form>
-        </section>
-      )}
-
-      {settings.data && <FeaturesCard settings={settings.data} onSaved={result => { settings.setData(result); onSettings?.(result); }} />}
+      {!settings.data ? <Loading /> : <FeaturesCard settings={settings.data} onSaved={result => { settings.setData(result); onSettings?.(result); }} />}
 
       <ActivityLinkCard />
 

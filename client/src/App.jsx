@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  BarChart3, CheckCircle2, ClipboardList, Factory, LayoutDashboard, LogOut, Settings as SettingsIcon, ShieldCheck, Store, Users
+  CheckCircle2, ClipboardList, Factory, LayoutDashboard, LogOut, Settings as SettingsIcon, ShieldCheck, Store, Users
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 import { Logo, LogoMark, PipelineArt } from "./components/Logo";
@@ -9,7 +9,6 @@ import Orders from "./pages/Orders";
 import Manufacturers from "./pages/Manufacturers";
 import Accounts from "./pages/Accounts";
 import Settings from "./pages/Settings";
-import Reports from "./pages/Reports";
 import Team from "./pages/Team";
 import SharedActivityLog from "./pages/ActivityLog";
 import { api } from "./lib/api";
@@ -19,7 +18,6 @@ const PAGES = [
   { key: "orders", label: "Orders", short: "Orders", icon: ClipboardList, component: Orders },
   { key: "manufacturers", label: "Manufacturers", short: "Khata", icon: Factory, component: Manufacturers },
   { key: "accounts", label: "eBay accounts", short: "Accounts", icon: Store, component: Accounts },
-  { key: "reports", label: "Reports", short: "Reports", icon: BarChart3, component: Reports, feature: "reports" },
   { key: "team", label: "Team", short: "Team", icon: Users, component: Team, feature: "team" },
   { key: "settings", label: "Settings", short: "Settings", icon: SettingsIcon, component: Settings }
 ];
@@ -28,9 +26,9 @@ const BASE_TITLE = "Stockwise – eBay Order, Manufacturing & Khata Tracker";
 
 const FEATURES = [
   "Status of every order — from manufacturer to customer delivery",
-  "Real profit in ₹ after eBay fees, making, shipping and packing",
+  "Making cost of every order, straight into the manufacturer's khata",
   "Manufacturer khata: total work, paid and balance due",
-  "One-tap WhatsApp summaries for manufacturers and account holders"
+  "One-tap WhatsApp updates for manufacturers and account holders"
 ];
 
 function Login({ onLogin }) {
@@ -72,7 +70,7 @@ function Login({ onLogin }) {
       <header className="auth-hero">
         <Logo size={40} href="/" />
         <h1>eBay orders, manufacturing &amp; khata — in one simple app.</h1>
-        <p className="lead">Track every order until it reaches the customer, see your real profit, and keep manufacturer payments clear.</p>
+        <p className="lead">Track every order until it reaches the customer and keep manufacturer payments clear.</p>
         <ul className="auth-features">
           {FEATURES.map(text => <li key={text}><CheckCircle2 size={20} /> {text}</li>)}
         </ul>

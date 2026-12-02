@@ -1,9 +1,9 @@
-// Reports (optional feature): a year month by month, by account and by manufacturer.
+// Yearly report: month by month and by eBay account.
 import { useMemo, useState } from "react";
 import { Download, Printer, RefreshCw } from "lucide-react";
 import { api } from "../lib/api";
 import { usd, inr, monthLabel } from "../lib/format";
-import { PageHeader, Loading, ErrorBanner, Empty, Stat, useLoad, useSubmit } from "../components/ui";
+import { PageHeader, Loading, ErrorBanner, Empty, Stat, useLoad } from "../components/ui";
 
 const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -115,7 +115,7 @@ function MoneyTable({ rows, firstLabel, total, nameOf, showMaking }) {
 // Spreadsheet of every order in the year (opens in Excel / Google Sheets).
 const CSV_COLUMNS = [
   ["Order date", o => o.order_date], ["eBay order no", o => o.ebay_order_no], ["Product", o => o.product_name],
-  ["eBay account", o => o.ebay_accounts?.name], ["Manufacturer", o => o.manufacturers?.name], ["Status", o => o.status],
+  ["eBay account", o => o.fin_accounts?.name], ["Status", o => o.status],
   ["Order total $", o => o.order_total_usd], ["Sales tax $", o => o.tax_usd], ["Retail delivery fees $", o => o.delivery_fee_usd],
   ["Transaction fees $", o => o.transaction_fee_usd], ["Ad fee $", o => o.ad_fee_usd], ["Other eBay fees $", o => o.other_fee_usd],
   ["Refund $", o => o.refund_usd], ["Order earnings $", o => o.net_usd],
@@ -131,7 +131,6 @@ const csvCell = value => {
 export default function Reports() {
   const [year, setYear] = useState(new Date().getFullYear());
   const report = useLoad(() => api.reports(year), [year]);
-  const download = useSubmit();
   const data = report.data;
   const hasOrders = data?.totals.orders > 0;
   const bestMonth = useMemo(() => {
@@ -139,21 +138,20 @@ export default function Reports() {
     return data.months.reduce((best, m) => (m.profit_inr > best.profit_inr ? m : best), data.months[0]);
   }, [data, hasOrders]);
 
-  async function downloadCsv() {
-    const orders = await download.run(() => api.orders({ from: `${year}-01-01`, to: `${year}-12-31` }));
-    if (!orders) return;
+  function downloadCsv() {
+    const orders = data.orders.slice().sort((a, b) => b.order_date.localeCompare(a.order_date));
     const lines = [CSV_COLUMNS.map(c => c[0]).join(","), ...orders.slice().reverse().map(o => CSV_COLUMNS.map(c => csvCell(c[1](o))).join(","))];
     const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = `orders-${year}.csv`;
+    link.download = `hisab-${year}.csv`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
   return (
     <>
-      <PageHeader eyebrow="REPORTS" title={`Report ${year}`}>
+      <PageHeader eyebrow="HISAB" title={`Report ${year}`}>
         <select className="year-select" value={year} onChange={e => setYear(Number(e.target.value))} aria-label="Year">
           {(data?.years || [year]).map(y => <option key={y} value={y}>{y}</option>)}
         </select>
@@ -162,14 +160,14 @@ export default function Reports() {
         </button>
       </PageHeader>
 
-      <ErrorBanner error={report.error || download.error} onRetry={report.reload} />
+      <ErrorBanner error={report.error} onRetry={report.reload} />
       {!data ? <Loading /> : !hasOrders ? (
         <section className="panel"><Empty title={`No orders in ${year}`} text="Pick another year." /></section>
       ) : (
         <>
           <div className="row-gap wrap no-print report-actions">
-            <button className="ghost-btn" onClick={downloadCsv} disabled={download.busy}>
-              <Download size={15} /> {download.busy ? "Preparing…" : "Download Excel (CSV)"}
+            <button className="ghost-btn" onClick={downloadCsv}>
+              <Download size={15} /> Download Excel (CSV)
             </button>
             <button className="ghost-btn" onClick={() => window.print()}><Printer size={15} /> Print / save PDF</button>
           </div>
@@ -191,15 +189,9 @@ export default function Reports() {
             <MoneyTable rows={data.months} firstLabel="Month" total={data.totals} nameOf={r => monthLabel(r.month)} />
           </section>
 
-          <section className="content-grid">
-            <article className="panel report-table">
-              <div className="panel-heading padded"><div><h3>By eBay account</h3></div></div>
-              <MoneyTable rows={data.accounts} firstLabel="Account" nameOf={r => r.name} />
-            </article>
-            <article className="panel report-table">
-              <div className="panel-heading padded"><div><h3>By manufacturer</h3></div></div>
-              <MoneyTable rows={data.manufacturers} firstLabel="Manufacturer" nameOf={r => r.name} showMaking />
-            </article>
+          <section className="panel report-table">
+            <div className="panel-heading padded"><div><h3>By eBay account</h3></div></div>
+            <MoneyTable rows={data.accounts} firstLabel="Account" nameOf={r => r.name} showMaking />
           </section>
         </>
       )}

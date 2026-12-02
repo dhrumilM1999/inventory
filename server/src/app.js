@@ -5,8 +5,8 @@ const dashboardRoutes = require("./routes/dashboard");
 const orderRoutes = require("./routes/orders");
 const { router: photoRoutes } = require("./routes/photos");
 const { router: accountRoutes } = require("./routes/accounts");
-const reportRoutes = require("./routes/reports");
 const teamRoutes = require("./routes/team");
+const financeRoutes = require("./routes/finance");
 const { router: manufacturerRoutes } = require("./routes/manufacturers");
 const { router: settingsRoutes } = require("./routes/settings");
 const { router: ebayRoutes, publicRouter: ebayPublicRoutes } = require("./routes/ebay");
@@ -18,7 +18,8 @@ app.set("trust proxy", true);
 
 // CLIENT_ORIGIN may list several origins, comma-separated
 // (e.g. the Vercel URL plus http://localhost:5173).
-const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+// FINANCE_ORIGIN is the finance app's site (comma-separated too); local finance dev runs on :5174.
+const allowedOrigins = [process.env.CLIENT_ORIGIN || "http://localhost:5173", process.env.FINANCE_ORIGIN || "http://localhost:5174"].join(",")
   .split(",")
   .map(origin => origin.trim().replace(/\/$/, ""))
   .filter(Boolean);
@@ -52,8 +53,9 @@ app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/orders/:orderId/photos", photoRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/accounts", accountRoutes);
-app.use("/api/reports", reportRoutes);
 app.use("/api/team", teamRoutes);
+// Separate finance ("Hisab") app, its own tables.
+app.use("/api/fin", financeRoutes);
 app.use("/api/manufacturers", manufacturerRoutes);
 app.use("/api/settings", settingsRoutes);
 

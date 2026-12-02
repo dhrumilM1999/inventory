@@ -1,9 +1,9 @@
 import { useState } from "react";
 import {
-  ChevronLeft, ChevronRight, ClipboardList, DollarSign, HandCoins, IndianRupee, TrendingUp, Wallet, RefreshCw
+  CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Factory, PackageOpen, Wallet, RefreshCw, XCircle
 } from "lucide-react";
 import { api } from "../lib/api";
-import { usd, inr, shortDate, thisMonth, monthLabel, shiftMonth, STATUSES, lateInfo } from "../lib/format";
+import { inr, shortDate, thisMonth, monthLabel, shiftMonth, STATUSES, lateInfo } from "../lib/format";
 import { PageHeader, Stat, Loading, ErrorBanner, Empty, StatusBadge, LateTag, useLoad } from "../components/ui";
 
 export default function Dashboard({ go }) {
@@ -53,10 +53,10 @@ export default function Dashboard({ go }) {
           )}
 
           <section className="stats-grid">
-            <Stat label="Orders this month" value={t.orders} detail={`Sales ${usd(t.sale_usd)}`} icon={ClipboardList} tone="blue" />
-            <Stat label="Payout ($)" value={usd(t.net_usd)} detail={`After eBay fees ${usd(t.fee_usd)}${t.charges_usd ? ` and statement charges ${usd(t.charges_usd)}` : ""} · ≈ ${inr(t.net_inr)}`} icon={DollarSign} tone="violet" />
-            <Stat label="Expenses (₹)" value={inr(t.cost_inr)} detail={`Making ${inr(t.making_inr)} · Shipping ${inr(t.shipping_inr)}`} icon={IndianRupee} tone="amber" />
-            <Stat label="Profit (₹)" value={inr(t.profit_inr)} detail="Payout in ₹ minus all expenses" icon={TrendingUp} tone={t.profit_inr < 0 ? "red" : "green"} />
+            <Stat label="Orders this month" value={t.orders} detail={t.cancelled ? `${t.cancelled} cancelled, not counted` : "Cancelled not counted"} icon={ClipboardList} tone="blue" />
+            <Stat label="Delivered" value={t.delivered} detail={`of ${t.orders} this month`} icon={CheckCircle2} tone="green" />
+            <Stat label="Not delivered yet" value={data.activeOrders} detail="All months" icon={PackageOpen} tone="amber" />
+            <Stat label="Making (₹)" value={inr(t.making_inr)} detail="This month's orders, for the khata" icon={Factory} tone="violet" />
           </section>
 
           <section className="content-grid">
@@ -93,29 +93,19 @@ export default function Dashboard({ go }) {
               </div>
               <div className="big-number due"><Wallet size={20} /> {inr(data.manufacturerDue)}</div>
 
-              {data.holderDue != null && (
-                <>
-                  <div className="panel-heading spaced">
-                    <div><h3>Account holders</h3><p className="muted">{data.holderDue >= 0 ? "Still to send you (all accounts)" : "You owe holders (all accounts)"}</p></div>
-                    <button className="link-btn" onClick={() => go("accounts")}>Settle →</button>
-                  </div>
-                  <div className={`big-number ${data.holderDue > 0 ? "due" : ""}`}><HandCoins size={20} /> {inr(Math.abs(data.holderDue))}</div>
-                </>
-              )}
-
               <div className="panel-heading spaced">
                 <div><h3>By eBay account</h3><p className="muted">{monthLabel(month)}</p></div>
-                {data.settings?.features?.reports && <button className="link-btn" onClick={() => go("reports")}>Reports →</button>}
+                <button className="link-btn" onClick={() => go("accounts")}>Accounts →</button>
               </div>
               {data.accounts.length ? (
                 <table className="table compact">
-                  <thead><tr><th>Account</th><th className="num">Orders</th><th className="num">Payout</th><th className="num">Profit</th></tr></thead>
+                  <thead><tr><th>Account</th><th className="num">Orders</th><th className="num">Delivered</th><th className="num">Cancelled</th></tr></thead>
                   <tbody>
                     {data.accounts.map(a => (
                       <tr key={a.id}>
                         <td>{a.name}</td><td className="num">{a.orders}</td>
-                        <td className="num">{usd(a.net_usd)}</td>
-                        <td className={`num ${a.profit_inr < 0 ? "neg" : "pos"}`}>{inr(a.profit_inr)}</td>
+                        <td className="num">{a.delivered}</td>
+                        <td className="num">{a.cancelled ? <span className="faint">{a.cancelled}</span> : 0}</td>
                       </tr>
                     ))}
                   </tbody>

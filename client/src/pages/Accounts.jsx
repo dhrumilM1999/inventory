@@ -1,45 +1,29 @@
 import { useEffect, useState } from "react";
 import { Plus, Store, Pencil, Trash2, MessageCircle, ChevronLeft, ChevronRight, RefreshCw, Link2, Unlink } from "lucide-react";
 import { api } from "../lib/api";
-import { usd, inr, shortDate, thisMonth, monthLabel, shiftMonth, whatsappLink } from "../lib/format";
-import { SettlementModal, balanceText } from "../components/Settlement";
-import { StatementCard } from "../components/Statement";
-import { HandCoins } from "lucide-react";
+import { shortDate, thisMonth, monthLabel, shiftMonth, whatsappLink, statusInfo } from "../lib/format";
 import {
   PageHeader, Modal, Field, Empty, Loading, ErrorBanner, StatusBadge, useLoad, useForm, useSubmit, pressable
 } from "../components/ui";
 
-// WhatsApp text for an account holder: payout in $ and costs in ₹ (no profit).
+// WhatsApp text for an account holder: the month's orders and where each one is (no money).
 export function accountMessage(report) {
   const { account, month, totals, orders } = report;
-  const active = orders.filter(o => o.status !== "cancelled");
   const lines = [
     `Hello${account.holder_name ? ` ${account.holder_name}` : ""},`,
     "",
     `eBay account: ${account.name}`,
     `Month: ${monthLabel(month)}`,
     "",
-    `Orders: ${totals.orders}`,
-    `Sales: ${usd(totals.sale_usd)}`,
-    `eBay fees: ${usd(totals.fee_usd)}`,
-    ...(totals.refund_usd ? [`Refunds: ${usd(totals.refund_usd)}`] : []),
-    ...(totals.charges_usd ? [`Other eBay charges (statement): ${usd(totals.charges_usd)}`] : []),
-    `Payout: ${usd(totals.net_usd)}`,
-    "",
-    "Expenses:",
-    `Making: ${inr(totals.making_inr)}`,
-    `Shipping: ${inr(totals.shipping_inr)}`,
-    `Packing: ${inr(totals.packing_inr)}`
+    `Orders: ${totals.orders} (delivered ${totals.delivered}, in progress ${totals.open})`
   ];
-  if (totals.return_inr) lines.push(`Returns: ${inr(totals.return_inr)}`);
-  if (totals.other_inr) lines.push(`Other: ${inr(totals.other_inr)}`);
-  lines.push(`Total expenses: ${inr(totals.cost_inr)}`);
-  if (active.length) {
-    lines.push("", "Order details:");
-    for (const o of active.slice(0, 20)) {
-      lines.push(`• ${shortDate(o.order_date)} – ${o.product_name}${o.ebay_order_no ? ` (#${o.ebay_order_no})` : ""} – payout ${usd(o.net_usd)}, making ${inr(o.making_inr)}, shipping ${inr(o.shipping_inr)}`);
+  if (totals.cancelled) lines.push(`Cancelled: ${totals.cancelled}`);
+  if (orders.length) {
+    lines.push("", "Orders:");
+    for (const o of orders.slice(0, 25)) {
+      lines.push(`• ${shortDate(o.order_date)} – ${o.product_name}${o.ebay_order_no ? ` (#${o.ebay_order_no})` : ""} – ${statusInfo(o.status).label}${o.tracking_no ? ` – ${o.courier ? `${o.courier} ` : ""}${o.tracking_no}` : ""}`);
     }
-    if (active.length > 20) lines.push(`…and ${active.length - 20} more`);
+    if (orders.length > 25) lines.push(`…and ${orders.length - 25} more`);
   }
   return lines.join("\n");
 }
@@ -112,7 +96,6 @@ function EbayControls({ account, configured, onChanged }) {
       {result && (
         <p className="sync-result" role="status">
           {result.created} new, {result.updated} updated ({result.fetched} from eBay).
-          {result.feeFallbacks ? ` Exact fees unavailable for ${result.feeFallbacks}; used eBay's order fee.` : ""}
         </p>
       )}
       <ErrorBanner error={action.error} />
@@ -120,11 +103,8 @@ function EbayControls({ account, configured, onChanged }) {
   );
 }
 
-export default function Accounts({ settings }) {
+export default function Accounts() {
   const list = useLoad(() => api.accounts());
-  const settle = !!settings?.features?.settlement;
-  const balances = useLoad(() => (settle ? api.settlementSummary() : Promise.resolve({})), [settle]);
-  const [settling, setSettling] = useState(null);
   const status = useLoad(() => api.ebayStatus());
   const [editing, setEditing] = useState(null);
   const [open, setOpen] = useState(null);
@@ -151,13 +131,7 @@ export default function Accounts({ settings }) {
                   <Store size={18} className="faint" />
                 </div>
                 <EbayControls account={a} configured={configured} onChanged={list.reload} />
-                {settle && (
-                  <div className="settle-line" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
-                    <span className={(balances.data?.[a.id]?.due_inr || 0) > 0 ? "due" : ""}>{balanceText(balances.data?.[a.id]?.due_inr || 0)}</span>
-                    <button className="ghost-btn" onClick={() => setSettling(a)}><HandCoins size={15} /> Settlement</button>
-                  </div>
-                )}
-                <p className="muted card-foot">Tap the card for the monthly report and WhatsApp.</p>
+                <p className="muted card-foot">Tap the card for the month's orders and WhatsApp.</p>
               </article>
             ))}
           </section>
@@ -169,9 +143,6 @@ export default function Accounts({ settings }) {
           </section>
         )}
 
-      {settling && (
-        <SettlementModal account={settling} rate={settings?.usd_inr_rate || 85} onClose={() => setSettling(null)} onChanged={balances.reload} />
-      )}
       {editing && (
         <AccountForm
           account={editing === "new" ? null : editing}
@@ -182,7 +153,6 @@ export default function Accounts({ settings }) {
       {open && (
         <Report
           account={open}
-          settings={settings}
           onClose={() => setOpen(null)}
           onEdit={() => { setEditing(open); setOpen(null); }}
           onDeleted={() => { setOpen(null); list.reload(); }}
@@ -224,7 +194,7 @@ function AccountForm({ account, onClose, onSaved }) {
   );
 }
 
-function Report({ account, settings, onClose, onEdit, onDeleted }) {
+function Report({ account, onClose, onEdit, onDeleted }) {
   const [month, setMonth] = useState(thisMonth());
   const report = useLoad(() => api.accountReport(account.id, month), [account.id, month]);
   const action = useSubmit();
@@ -249,27 +219,16 @@ function Report({ account, settings, onClose, onEdit, onDeleted }) {
         <>
           <div className="money-preview">
             <div><span>Orders</span><strong>{data.totals.orders}</strong></div>
-            <div><span>Sales</span><strong>{usd(data.totals.sale_usd)}</strong></div>
-            <div><span>eBay fees</span><strong>{usd(data.totals.fee_usd)}</strong></div>
-            <div><span>Payout</span><strong>{usd(data.totals.net_usd)}</strong></div>
-          </div>
-          {data.totals.charges_usd ? <p className="field-hint">Payout is after {usd(data.totals.charges_usd)} of eBay statement charges.</p> : null}
-          {(settings?.features?.statements || data.statement) && (
-            <StatementCard account={account} month={month} statement={data.statement}
-              rate={settings?.usd_inr_rate || 85} onChanged={report.reload} />
-          )}
-          <div className="money-preview">
-            <div><span>Making</span><strong>{inr(data.totals.making_inr)}</strong></div>
-            <div><span>Shipping</span><strong>{inr(data.totals.shipping_inr)}</strong></div>
-            <div><span>Packing + other</span><strong>{inr(data.totals.packing_inr + data.totals.other_inr)}</strong></div>
-            <div><span>Total expenses</span><strong>{inr(data.totals.cost_inr)}</strong></div>
+            <div><span>Delivered</span><strong>{data.totals.delivered}</strong></div>
+            <div><span>In progress</span><strong>{data.totals.open}</strong></div>
+            <div><span>Cancelled</span><strong>{data.totals.cancelled}</strong></div>
           </div>
 
           <div className="row-gap wrap">
             <a className="wa-btn" href={whatsappLink(account.holder_phone, accountMessage(data))} target="_blank" rel="noreferrer">
               <MessageCircle size={16} /> Send report on WhatsApp
             </a>
-            <span className="field-hint">The message shows payout in $ and expenses only — not your profit.</span>
+            <span className="field-hint">Lists this month's orders and their status. No money.</span>
           </div>
 
           <h4 className="form-section">Orders this month</h4>
@@ -279,7 +238,7 @@ function Report({ account, settings, onClose, onEdit, onDeleted }) {
                 <li key={o.id}>
                   <div><strong>{o.product_name}</strong><span>{shortDate(o.order_date)}{o.ebay_order_no ? ` · #${o.ebay_order_no}` : ""}{o.manufacturers?.name ? ` · ${o.manufacturers.name}` : ""}</span></div>
                   <StatusBadge status={o.status} />
-                  <b>{usd(o.net_usd)}</b>
+                  <span />
                 </li>
               ))}
             </ul>

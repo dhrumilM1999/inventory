@@ -1,11 +1,9 @@
 const express = require("express");
 const { supabaseAdmin: db } = require("../config/supabase");
 const { asyncRoute, check, pick, required, HttpError } = require("../lib/http");
-const { STATUSES, orderMoney } = require("../lib/calc");
-const { getSettings } = require("./settings");
+const { STATUSES } = require("../lib/calc");
 const { logActivity, diff, idNamers } = require("../lib/activity");
 const { photoPaths, removeFiles } = require("./photos");
-const { withSaleAndFees } = require("../lib/charges");
 
 const STATUS_LABELS = {
   received: "Order received", with_manufacturer: "With manufacturer", ready: "Product ready",
@@ -19,20 +17,21 @@ const FIELDS = {
     "ebay_order_no", "product_name", "customer_name", "customer_country", "courier", "tracking_no", "notes",
     "metal", "carat", "shape", "ring_size", "stone"
   ],
-  numbers: {
-    // eBay order page breakdown; sale_usd / fee_usd are worked out from it.
-    order_total_usd: 0, tax_usd: 0, delivery_fee_usd: 0, transaction_fee_usd: 0, ad_fee_usd: 0, other_fee_usd: 0,
-    usd_inr_rate: null,
-    making_inr: 0, shipping_inr: 0, packing_inr: 0, other_inr: 0,
-    refund_usd: 0, return_inr: 0
-  },
+  // Money lives in the separate Hisab app; only the making cost stays here (manufacturer khata).
+  numbers: { making_inr: 0 },
   dates: ["order_date"],
   optionalDates: ["ship_by_date"],
   ids: ["account_id", "manufacturer_id"]
 };
-const SELECT = "*, ebay_accounts(name), manufacturers(name, phone)";
-
-const withMoney = order => ({ ...order, ...orderMoney(order) });
+// Never select the old money columns: this app shows orders and khata only.
+const ORDER_COLUMNS = [
+  "id", "user_id", "account_id", "manufacturer_id", "source", "ebay_order_id", "ebay_order_no", "sku", "quantity",
+  "buyer_username", "product_name", "customer_name", "customer_country", "order_date", "ship_by_date", "making_inr",
+  "status", "courier", "tracking_no", "notes", "metal", "carat", "shape", "ring_size", "stone",
+  "received_at", "with_manufacturer_at", "ready_at", "packed_at", "shipped_at", "delivered_at", "cancelled_at",
+  "ebay_synced_at", "created_at", "updated_at"
+].join(", ");
+const SELECT = `${ORDER_COLUMNS}, ebay_accounts(name), manufacturers(name, phone)`;
 
 // Make sure the account / manufacturer ids belong to this user.
 async function assertOwned(userId, row) {
@@ -66,7 +65,7 @@ router.get("/", asyncRoute(async (req, res) => {
     .order("created_at", { ascending: false })
     .limit(500);
   check(error);
-  res.json(data.map(withMoney));
+  res.json(data);
 }));
 
 router.get("/:id", asyncRoute(async (req, res) => {
@@ -74,15 +73,14 @@ router.get("/:id", asyncRoute(async (req, res) => {
     .eq("id", req.params.id).eq("user_id", req.user.id).maybeSingle();
   check(error);
   if (!data) throw new HttpError(404, "Order not found.");
-  res.json(withMoney(data));
+  res.json(data);
 }));
 
 router.post("/", asyncRoute(async (req, res) => {
-  const row = withSaleAndFees(pick(req.body, FIELDS));
+  const row = pick(req.body, FIELDS);
   required(row.account_id, "eBay account");
   required(row.product_name, "Product name");
   await assertOwned(req.user.id, row);
-  if (row.usd_inr_rate == null) row.usd_inr_rate = (await getSettings(req.user.id)).usd_inr_rate;
 
   const status = STATUSES.includes(req.body.status) ? req.body.status : "received";
   const now = new Date().toISOString();
@@ -96,19 +94,17 @@ router.post("/", asyncRoute(async (req, res) => {
     action: "create", entity: "order", entityId: data.id,
     summary: `Added order "${data.product_name}"${data.ebay_order_no ? ` (#${data.ebay_order_no})` : ""} – ${data.ebay_accounts?.name || ""}`
   });
-  res.status(201).json(withMoney(data));
+  res.status(201).json(data);
 }));
 
 router.put("/:id", asyncRoute(async (req, res) => {
-  let row = pick(req.body, FIELDS);
+  const row = pick(req.body, FIELDS);
   if ("account_id" in row) required(row.account_id, "eBay account");
   if ("product_name" in row) required(row.product_name, "Product name");
-  if ("usd_inr_rate" in row && !(row.usd_inr_rate > 0)) throw new HttpError(400, "Rate must be above 0.");
   await assertOwned(req.user.id, row);
 
-  const { data: before } = await db.from("orders").select("*")
+  const { data: before } = await db.from("orders").select(ORDER_COLUMNS)
     .eq("id", req.params.id).eq("user_id", req.user.id).maybeSingle();
-  row = withSaleAndFees(row, before);
   const { data, error } = await db.from("orders")
     .update({ ...row, updated_at: new Date().toISOString() })
     .eq("id", req.params.id).eq("user_id", req.user.id).select(SELECT).maybeSingle();
@@ -121,7 +117,7 @@ router.put("/:id", asyncRoute(async (req, res) => {
       summary: `Edited order "${data.product_name}" (${changes.map(c => c.label).join(", ")})`
     });
   }
-  res.json(withMoney(data));
+  res.json(data);
 }));
 
 // Move an order to a status and record when it happened.
@@ -152,7 +148,7 @@ router.patch("/:id/status", asyncRoute(async (req, res) => {
     action: "status", entity: "order", entityId: data.id, changes,
     summary: `Order "${data.product_name}" → ${STATUS_LABELS[status]}${date ? ` (date ${date})` : ""}`
   });
-  res.json(withMoney(data));
+  res.json(data);
 }));
 
 router.delete("/:id", asyncRoute(async (req, res) => {
