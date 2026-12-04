@@ -55,7 +55,7 @@ export default function Dashboard({ go }) {
                   </li>
                 ))}
               </ul>
-            ) : <Empty title="No orders this month" text="Add orders on the Orders page." />}
+            ) : <Empty title="No orders this month" text="Orders you add in the Orders app show up here." />}
           </section>
         </>
       )}

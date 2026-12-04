@@ -1,6 +1,6 @@
-// Orders with money: eBay breakdown, refund, rate, ₹ costs, profit.
+// Orders come in from the Orders app; here you only enter the money (payout, rate, ₹ costs).
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, ClipboardList, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardList, Pencil, Search, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { usd, inr, shortDate, today, thisMonth, monthLabel, shiftMonth, EBAY_PARTS, orderEarnings } from "../lib/format";
 import { PageHeader, Modal, Field, Empty, Loading, ErrorBanner, useLoad, useForm, useSubmit, pressable } from "../components/ui";
@@ -15,14 +15,19 @@ const COSTS = [
 
 export default function Orders({ settings }) {
   const [month, setMonth] = useState(thisMonth());
-  const [allMonths, setAllMonths] = useState(false);
+  const [allMonths, setAllMonths] = useState(true);
+  const [pendingOnly, setPendingOnly] = useState(false);
   const [accountId, setAccountId] = useState("");
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
   const accounts = useLoad(() => api.accounts());
   const list = useLoad(() => api.orders({ month: allMonths ? undefined : month, account_id: accountId || undefined, q: search || undefined }),
     [month, allMonths, accountId, search]);
-  const [editing, setEditing] = useState(null); // null | "new" | order
+  const [editing, setEditing] = useState(null); // null | order
+  // An active order with no $ yet still needs its money entered.
+  const needsMoney = o => o.status !== "cancelled" && !(Number(o.sale_usd) > 0);
+  const shown = (list.data || []).filter(o => !pendingOnly || needsMoney(o));
+  const pending = (list.data || []).filter(needsMoney).length;
 
   const totals = useMemo(() => {
     const live = (list.data || []).filter(o => o.status !== "cancelled");
@@ -35,13 +40,9 @@ export default function Orders({ settings }) {
 
   return (
     <>
-      <PageHeader eyebrow="HISAB" title="Orders">
-        <button className="primary-btn small" onClick={() => setEditing("new")} disabled={!accounts.data?.length}><Plus size={16} /> Add order</button>
-      </PageHeader>
+      <PageHeader eyebrow="HISAB" title="Orders" />
+      <p className="muted fin-note">Orders come from the Orders app on their own. Tap one to enter its money.</p>
       <ErrorBanner error={list.error || accounts.error} onRetry={list.reload} />
-      {accounts.data && !accounts.data.length && (
-        <section className="panel"><Empty title="Add an eBay account first" text="Go to eBay accounts and add one, then add orders." /></section>
-      )}
 
       <section className="toolbar">
         {!allMonths && (
@@ -52,6 +53,7 @@ export default function Orders({ settings }) {
           </div>
         )}
         <button className={`chip ${allMonths ? "on" : ""}`} onClick={() => setAllMonths(v => !v)}>All months</button>
+        <button className={`chip ${pendingOnly ? "on" : ""}`} onClick={() => setPendingOnly(v => !v)}>Money not entered{pending ? ` (${pending})` : ""}</button>
         <select value={accountId} onChange={e => setAccountId(e.target.value)} aria-label="eBay account">
           <option value="">All accounts</option>
           {(accounts.data || []).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
@@ -68,25 +70,29 @@ export default function Orders({ settings }) {
         </p>
       )}
 
-      {list.loading && !list.data ? <Loading /> : list.data?.length ? (
+      {list.loading && !list.data ? <Loading /> : shown.length ? (
         <ul className="fin-orders">
-          {list.data.map(o => (
+          {shown.map(o => (
             <li key={o.id} className={o.status === "cancelled" ? "cancelled" : ""} {...pressable(() => setEditing(o), `Edit ${o.product_name}`)}>
               <div>
                 <strong>{o.product_name}</strong>
                 <span>{shortDate(o.order_date)} · {o.fin_accounts?.name}{o.ebay_order_no ? ` · #${o.ebay_order_no}` : ""}{o.status === "cancelled" ? " · Cancelled" : ""}</span>
               </div>
-              <div className="fin-money">
-                <b>{usd(o.net_usd)}</b>
-                <span className={o.profit_inr < 0 ? "neg" : "pos"}>{inr(o.profit_inr)}</span>
-              </div>
+              {needsMoney(o) ? (
+                <span className="fin-pending">Enter money</span>
+              ) : (
+                <div className="fin-money">
+                  <b>{usd(o.net_usd)}</b>
+                  <span className={o.profit_inr < 0 ? "neg" : "pos"}>{inr(o.profit_inr)}</span>
+                </div>
+              )}
             </li>
           ))}
         </ul>
-      ) : list.data ? <section className="panel"><Empty icon={ClipboardList} title="No orders" text="Change the month or filters, or add an order." /></section> : null}
+      ) : list.data ? <section className="panel"><Empty icon={ClipboardList} title="No orders" text={pendingOnly ? "Every order has its money entered." : "Change the month or filters. New orders come from the Orders app."} /></section> : null}
 
       {editing && (
-        <OrderForm order={editing === "new" ? null : editing} accounts={accounts.data || []} rate={settings?.usd_inr_rate || 85}
+        <OrderForm order={editing} accounts={accounts.data || []} rate={settings?.usd_inr_rate || 85}
           simple={!!settings?.simple_entry}
           onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload(); }} />
       )}
@@ -101,6 +107,8 @@ function OrderForm({ order, accounts, rate, simple, onClose, onSaved }) {
   const blank = v => (Number(v) ? v : "");
   // Simple entry: one "order earnings" field. An order saved with a breakdown keeps showing it.
   const oneField = simple && !DEDUCTIONS.some(k => Number(order?.[k]) > 0);
+  // Linked orders take their details and making cost from the Orders app.
+  const locked = Boolean(order?.linked);
   const { values, set } = useForm({
     account_id: order?.account_id || accounts[0]?.id || "",
     product_name: order?.product_name || "",
@@ -141,28 +149,29 @@ function OrderForm({ order, accounts, rate, simple, onClose, onSaved }) {
     <Modal title={order ? "Edit order" : "Add order"} onClose={onClose} wide>
       <form onSubmit={submit} className="form">
         <div className="grid-2">
-          <Field label="Product *" span={2}><input value={values.product_name} onChange={set("product_name")} required /></Field>
+          <Field label="Product *" span={2}><input value={values.product_name} onChange={set("product_name")} required disabled={locked} /></Field>
           <Field label="eBay account *">
-            <select value={values.account_id} onChange={set("account_id")} required>
+            <select value={values.account_id} onChange={set("account_id")} required disabled={locked}>
               {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </Field>
-          <Field label="eBay order no."><input value={values.ebay_order_no} onChange={set("ebay_order_no")} /></Field>
-          <Field label="Order date"><input type="date" value={values.order_date} onChange={set("order_date")} required /></Field>
+          <Field label="eBay order no."><input value={values.ebay_order_no} onChange={set("ebay_order_no")} disabled={locked} /></Field>
+          <Field label="Order date"><input type="date" value={values.order_date} onChange={set("order_date")} required disabled={locked} /></Field>
           <Field label="Status">
-            <select value={values.status} onChange={set("status")}>
+            <select value={values.status} onChange={set("status")} disabled={locked}>
               <option value="active">Active</option>
               <option value="cancelled">Cancelled (not counted)</option>
             </select>
           </Field>
         </div>
+        {locked && <p className="field-hint">Product, account, date, status and making cost come from the Orders app. Change them there.</p>}
 
         <h4 className="form-section">eBay money ($){!oneField && <span className="optional"> as on the eBay order page</span>}</h4>
         <div className="grid-3">
           {oneField ? (
             <Field label="Order earnings ($) *" hint="What eBay shows as order earnings">
               <input type="number" step="0.01" min="0" value={values.earnings_usd} onChange={set("earnings_usd")} required
-                placeholder="1783.33" inputMode="decimal" autoFocus={!order} />
+                placeholder="1783.33" inputMode="decimal" autoFocus />
             </Field>
           ) : EBAY_PARTS.map(p => (
             <Field key={p.key} label={`${p.minus ? "− " : ""}${p.label}`} hint={p.hint}>
@@ -184,7 +193,8 @@ function OrderForm({ order, accounts, rate, simple, onClose, onSaved }) {
         <div className="grid-3">
           {COSTS.map(c => (
             <Field key={c.key} label={c.label}>
-              <input type="number" step="0.01" min="0" value={values[c.key]} onChange={set(c.key)} placeholder="0" inputMode="decimal" />
+              <input type="number" step="0.01" min="0" value={values[c.key]} onChange={set(c.key)} placeholder="0" inputMode="decimal"
+                disabled={locked && c.key === "making_inr"} />
             </Field>
           ))}
         </div>
@@ -197,7 +207,7 @@ function OrderForm({ order, accounts, rate, simple, onClose, onSaved }) {
         </div>
         <ErrorBanner error={save.error || remove.error} />
         <div className="form-actions">
-          {order && <button type="button" className="ghost-btn danger" onClick={del} disabled={remove.busy}><Trash2 size={14} /> Delete</button>}
+          {order && !locked && <button type="button" className="ghost-btn danger" onClick={del} disabled={remove.busy}><Trash2 size={14} /> Delete</button>}
           <button type="button" className="ghost-btn" onClick={onClose}>Cancel</button>
           <button className="primary-btn small" disabled={save.busy}>{save.busy ? "Saving..." : order ? <><Pencil size={14} /> Save</> : "Add order"}</button>
         </div>

@@ -115,7 +115,7 @@ async function holderBalances(userId) {
 }
 const EMPTY_BALANCE = { orders: 0, payout_inr: 0, received_inr: 0, paid_inr: 0, kept_inr: 0, due_inr: 0 };
 
-router.get("/accounts", asyncRoute(async (req, res) => {
+router.get("/accounts", synced, asyncRoute(async (req, res) => {
   const [{ data, error }, balances] = await Promise.all([
     db.from(T.accounts).select("*").eq("user_id", req.user.id).order("name"),
     holderBalances(req.user.id)
@@ -237,6 +237,72 @@ router.delete("/accounts/:id/settlement/:entryId", asyncRoute(async (req, res) =
   res.json(await settlement(req.user.id, account));
 }));
 
+// ---- Pull from the Orders app ---------------------------------------------------------
+// Orders and eBay accounts are made in the Orders app; Hisab copies them in (same id) so
+// only the money has to be entered here. Order details and making cost follow the Orders app.
+// An order deleted there stays in Hisab with its money.
+const LINKED_FIELDS = ["account_id", "ebay_order_no", "product_name", "order_date", "status", "making_inr"];
+
+async function syncFromOrders(userId) {
+  const [srcAccounts, finAccounts, srcOrders, finOrders] = await Promise.all([
+    db.from("ebay_accounts").select("id, name, holder_name, holder_phone, created_at").eq("user_id", userId),
+    db.from(T.accounts).select("id").eq("user_id", userId),
+    db.from("orders").select("id, account_id, ebay_order_no, product_name, order_date, status, making_inr, created_at").eq("user_id", userId),
+    db.from(T.orders).select(`id, ${LINKED_FIELDS.join(", ")}`).eq("user_id", userId)
+  ]);
+  for (const r of [srcAccounts, finAccounts, srcOrders, finOrders]) check(r.error);
+
+  const haveAccount = new Set(finAccounts.data.map(a => a.id));
+  const newAccounts = srcAccounts.data.filter(a => !haveAccount.has(a.id)).map(a => ({ ...a, user_id: userId }));
+  if (newAccounts.length) check((await db.from(T.accounts).upsert(newAccounts, { onConflict: "id", ignoreDuplicates: true })).error);
+
+  const linked = srcOrders.data.map(o => ({
+    id: o.id,
+    account_id: o.account_id,
+    ebay_order_no: o.ebay_order_no || null,
+    product_name: o.product_name,
+    order_date: o.order_date,
+    status: o.status === "cancelled" ? "cancelled" : "active",
+    making_inr: num(o.making_inr),
+    created_at: o.created_at
+  }));
+  const before = new Map(finOrders.data.map(o => [o.id, o]));
+  const fresh = linked.filter(o => !before.has(o.id));
+  const changed = linked.filter(o => {
+    const b = before.get(o.id);
+    return b && LINKED_FIELDS.some(k => (k === "making_inr" ? num(b[k]) !== o[k] : (b[k] ?? null) !== (o[k] ?? null)));
+  });
+  if (fresh.length) {
+    const rate = (await getSettings(userId)).usd_inr_rate;
+    const rows = fresh.map(o => ({ ...o, user_id: userId, usd_inr_rate: rate }));
+    check((await db.from(T.orders).upsert(rows, { onConflict: "id", ignoreDuplicates: true })).error);
+  }
+  for (const o of changed) {
+    const update = Object.fromEntries(LINKED_FIELDS.map(k => [k, o[k]]));
+    check((await db.from(T.orders).update({ ...update, updated_at: new Date().toISOString() }).eq("id", o.id).eq("user_id", userId)).error);
+  }
+  return new Set(linked.map(o => o.id));
+}
+
+async function isLinked(userId, id) {
+  const { data, error } = await db.from("orders").select("id").eq("id", id).eq("user_id", userId).maybeSingle();
+  check(error);
+  return Boolean(data);
+}
+
+// Runs the pull before a page loads; a failure here never blocks Hisab.
+function synced(req, _res, next) {
+  syncFromOrders(req.user.id)
+    .catch(err => {
+      console.error("Hisab sync failed:", err.message);
+      return new Set();
+    })
+    .then(ids => {
+      req.linkedIds = ids;
+      next();
+    });
+}
+
 // ---- Orders (money) -----------------------------------------------------------------
 const ORDER_FIELDS = {
   text: ["ebay_order_no", "product_name", "notes"],
@@ -261,7 +327,7 @@ function cleanOrder(body, before) {
   return row;
 }
 
-router.get("/orders", asyncRoute(async (req, res) => {
+router.get("/orders", synced, asyncRoute(async (req, res) => {
   let query = db.from(T.orders).select("*, fin_accounts(name)").eq("user_id", req.user.id)
     .order("order_date", { ascending: false }).order("created_at", { ascending: false }).limit(1000);
   if (/^\d{4}-\d{2}$/.test(req.query.month || "")) {
@@ -273,7 +339,7 @@ router.get("/orders", asyncRoute(async (req, res) => {
   if (q) query = query.or(`product_name.ilike.%${q}%,ebay_order_no.ilike.%${q}%`);
   const { data, error } = await query;
   check(error);
-  res.json(data.map(o => ({ ...o, ...orderMoney(o) })));
+  res.json(data.map(o => ({ ...o, ...orderMoney(o), linked: req.linkedIds.has(o.id) })));
 }));
 
 router.post("/orders", asyncRoute(async (req, res) => {
@@ -293,6 +359,8 @@ router.put("/orders/:id", asyncRoute(async (req, res) => {
   check(beforeError);
   if (!before) throw new HttpError(404, "Order not found.");
   const row = cleanOrder(req.body, before);
+  const linked = await isLinked(req.user.id, before.id);
+  if (linked) for (const key of LINKED_FIELDS) delete row[key];
   if ("product_name" in row) required(row.product_name, "Product");
   if ("account_id" in row) {
     required(row.account_id, "eBay account");
@@ -301,17 +369,18 @@ router.put("/orders/:id", asyncRoute(async (req, res) => {
   const { data, error } = await db.from(T.orders).update({ ...row, updated_at: new Date().toISOString() })
     .eq("id", req.params.id).eq("user_id", req.user.id).select("*, fin_accounts(name)").single();
   check(error);
-  res.json({ ...data, ...orderMoney(data) });
+  res.json({ ...data, ...orderMoney(data), linked });
 }));
 
 router.delete("/orders/:id", asyncRoute(async (req, res) => {
+  if (await isLinked(req.user.id, req.params.id)) throw new HttpError(400, "This order comes from the Orders app. Delete it there.");
   const { error } = await db.from(T.orders).delete().eq("id", req.params.id).eq("user_id", req.user.id);
   check(error);
   res.status(204).end();
 }));
 
 // ---- Dashboard: one month ------------------------------------------------------------
-router.get("/dashboard", asyncRoute(async (req, res) => {
+router.get("/dashboard", synced, asyncRoute(async (req, res) => {
   const userId = req.user.id;
   const range = monthRange(req.query.month);
   const [ordersResult, accountsResult, monthCharges, balances, settings] = await Promise.all([
@@ -341,7 +410,7 @@ router.get("/dashboard", asyncRoute(async (req, res) => {
 }));
 
 // ---- Yearly report -----------------------------------------------------------------
-router.get("/reports", asyncRoute(async (req, res) => {
+router.get("/reports", synced, asyncRoute(async (req, res) => {
   const thisYear = new Date().getFullYear();
   const year = /^\d{4}$/.test(req.query.year || "") ? Number(req.query.year) : thisYear;
   const [ordersResult, firstResult, accountsResult, yearCharges] = await Promise.all([
