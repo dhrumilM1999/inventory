@@ -29,21 +29,22 @@ export const api = {
   dashboard: month => get("/dashboard", { month }),
   reports: year => get("/reports", { year }),
 
-  orders: params => get("/orders", params),
-  createOrder: body => post("/orders", body),
-  updateOrder: (id, body) => put(`/orders/${id}`, body),
-  deleteOrder: id => del(`/orders/${id}`),
+  entries: params => get("/entries", params),
+  createEntry: body => post("/entries", body),
+  updateEntry: (id, body) => put(`/entries/${id}`, body),
+  deleteEntry: id => del(`/entries/${id}`),
+  categories: () => get("/categories"),
 
   accounts: () => get("/accounts"),
   createAccount: body => post("/accounts", body),
   updateAccount: (id, body) => put(`/accounts/${id}`, body),
   deleteAccount: id => del(`/accounts/${id}`),
-  accountReport: (id, month) => get(`/accounts/${id}/report`, { month }),
-  settlement: id => get(`/accounts/${id}/settlement`),
-  addSettlement: (id, body) => post(`/accounts/${id}/settlement`, body),
-  deleteSettlement: (id, entryId) => del(`/accounts/${id}/settlement/${entryId}`),
-  saveStatement: (id, body) => put(`/accounts/${id}/statement`, body),
-  deleteStatement: (id, month) => http.delete(`/accounts/${id}/statement`, { params: { month } }).then(r => r.data),
+
+  ebayStatus: () => get("/ebay/status"),
+  ebayConnect: id => post(`/accounts/${id}/ebay/connect`),
+  ebayDisconnect: id => post(`/accounts/${id}/ebay/disconnect`),
+  ebaySync: (id, from) => post(`/accounts/${id}/ebay/sync`, from ? { from } : {}),
+  ebaySyncAll: () => post("/ebay/sync"),
 
   settings: () => get("/settings"),
   saveSettings: body => put("/settings", body)

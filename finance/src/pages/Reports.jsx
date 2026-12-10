@@ -1,8 +1,8 @@
-// Yearly report: month by month and by eBay account.
+// Yearly report from the money book: month by month, by category and by eBay account.
 import { useMemo, useState } from "react";
 import { Download, Printer, RefreshCw } from "lucide-react";
 import { api } from "../lib/api";
-import { usd, inr, monthLabel } from "../lib/format";
+import { inr, monthLabel, kindInfo } from "../lib/format";
 import { PageHeader, Loading, ErrorBanner, Empty, Stat, useLoad } from "../components/ui";
 
 const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -69,59 +69,45 @@ function ProfitChart({ months }) {
         <div className="chart-tip" style={{ left: `${((left + hover * slot + slot / 2) / W) * 100}%` }}>
           <strong>{monthLabel(months[hover].month)}</strong>
           <span>Profit <b>{inr(months[hover].profit_inr)}</b></span>
-          <span>{months[hover].orders} order{months[hover].orders === 1 ? "" : "s"} · payout {usd(months[hover].net_usd)}</span>
+          <span>Earned {inr(months[hover].earned_inr)} · charges {inr(months[hover].charges_inr)}</span>
         </div>
       )}
     </div>
   );
 }
 
-function MoneyTable({ rows, firstLabel, total, nameOf, showMaking }) {
+function MoneyTable({ rows, firstLabel, total, nameOf }) {
+  const cells = r => (
+    <>
+      <td className="num">{inr(r.earned_inr)}</td><td className="num">{inr(r.charges_inr)}</td>
+      <td className="num">{inr(r.investment_inr)}</td>
+      <td className={`num ${r.profit_inr < 0 ? "neg" : r.entries ? "pos" : ""}`}>{inr(r.profit_inr)}</td>
+      <td className="num">{inr(r.received_inr - r.paid_inr)}</td>
+    </>
+  );
   return (
     <div className="table-wrap">
       <table className="table compact">
         <thead>
           <tr>
-            <th>{firstLabel}</th><th className="num">Orders</th><th className="num">Payout ($)</th>
-            <th className="num">Payout (₹)</th>{showMaking && <th className="num">Making (₹)</th>}
-            <th className="num">Costs (₹)</th><th className="num">Profit (₹)</th>
+            <th>{firstLabel}</th><th className="num">Earned</th><th className="num">Charges</th>
+            <th className="num">Investment</th><th className="num">Profit</th><th className="num">Received</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map(r => (
-            <tr key={nameOf(r)} className={r.orders ? "" : "faint-row"}>
-              <td>{nameOf(r)}</td><td className="num">{r.orders}</td><td className="num">{usd(r.net_usd)}</td>
-              <td className="num">{inr(r.net_inr)}</td>{showMaking && <td className="num">{inr(r.making_inr)}</td>}
-              <td className="num">{inr(r.cost_inr)}</td>
-              <td className={`num ${r.profit_inr < 0 ? "neg" : r.orders ? "pos" : ""}`}>{inr(r.profit_inr)}</td>
-            </tr>
-          ))}
+          {rows.map(r => <tr key={nameOf(r)} className={r.entries ? "" : "faint-row"}><td>{nameOf(r)}</td>{cells(r)}</tr>)}
         </tbody>
-        {total && (
-          <tfoot>
-            <tr>
-              <td>Total</td><td className="num">{total.orders}</td><td className="num">{usd(total.net_usd)}</td>
-              <td className="num">{inr(total.net_inr)}</td>{showMaking && <td className="num">{inr(total.making_inr)}</td>}
-              <td className="num">{inr(total.cost_inr)}</td>
-              <td className={`num ${total.profit_inr < 0 ? "neg" : "pos"}`}>{inr(total.profit_inr)}</td>
-            </tr>
-          </tfoot>
-        )}
+        {total && <tfoot><tr><td>Total</td>{cells(total)}</tr></tfoot>}
       </table>
     </div>
   );
 }
 
-// Spreadsheet of every order in the year (opens in Excel / Google Sheets).
+// Spreadsheet of every line in the year (opens in Excel / Google Sheets).
 const CSV_COLUMNS = [
-  ["Order date", o => o.order_date], ["eBay order no", o => o.ebay_order_no], ["Product", o => o.product_name],
-  ["eBay account", o => o.fin_accounts?.name], ["Status", o => o.status],
-  ["Order total $", o => o.order_total_usd], ["Sales tax $", o => o.tax_usd], ["Retail delivery fees $", o => o.delivery_fee_usd],
-  ["Transaction fees $", o => o.transaction_fee_usd], ["Ad fee $", o => o.ad_fee_usd], ["Other eBay fees $", o => o.other_fee_usd],
-  ["Refund $", o => o.refund_usd], ["Order earnings $", o => o.net_usd],
-  ["Rate", o => o.usd_inr_rate], ["Payout Rs", o => o.net_inr], ["Making Rs", o => o.making_inr],
-  ["Shipping Rs", o => o.shipping_inr], ["Packing Rs", o => o.packing_inr], ["Return Rs", o => o.return_inr],
-  ["Other Rs", o => o.other_inr], ["Total costs Rs", o => o.cost_inr], ["Profit Rs", o => o.profit_inr]
+  ["Date", e => e.on_date], ["Type", e => kindInfo(e.kind).label], ["Category", e => e.category],
+  ["eBay account", e => e.fin_accounts?.name], ["Currency", e => e.currency], ["Amount", e => e.amount],
+  ["Rate", e => e.usd_inr_rate], ["Amount Rs", e => e.amount_inr], ["Note", e => e.note]
 ];
 const csvCell = value => {
   const text = value == null ? "" : String(value);
@@ -132,15 +118,16 @@ export default function Reports() {
   const [year, setYear] = useState(new Date().getFullYear());
   const report = useLoad(() => api.reports(year), [year]);
   const data = report.data;
-  const hasOrders = data?.totals.orders > 0;
+  const hasEntries = data?.totals.entries > 0;
   const bestMonth = useMemo(() => {
-    if (!hasOrders) return null;
+    if (!hasEntries) return null;
     return data.months.reduce((best, m) => (m.profit_inr > best.profit_inr ? m : best), data.months[0]);
-  }, [data, hasOrders]);
+  }, [data, hasEntries]);
 
-  function downloadCsv() {
-    const orders = data.orders.slice().sort((a, b) => b.order_date.localeCompare(a.order_date));
-    const lines = [CSV_COLUMNS.map(c => c[0]).join(","), ...orders.slice().reverse().map(o => CSV_COLUMNS.map(c => csvCell(c[1](o))).join(","))];
+  async function downloadCsv() {
+    const { entries } = await api.entries({});
+    const rows = entries.filter(e => e.on_date.startsWith(String(year))).sort((a, b) => a.on_date.localeCompare(b.on_date));
+    const lines = [CSV_COLUMNS.map(c => c[0]).join(","), ...rows.map(e => CSV_COLUMNS.map(c => csvCell(c[1](e))).join(","))];
     const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
@@ -161,8 +148,8 @@ export default function Reports() {
       </PageHeader>
 
       <ErrorBanner error={report.error} onRetry={report.reload} />
-      {!data ? <Loading /> : !hasOrders ? (
-        <section className="panel"><Empty title={`No orders in ${year}`} text="Pick another year." /></section>
+      {!data ? <Loading /> : !hasEntries ? (
+        <section className="panel"><Empty title={`Nothing in ${year}`} text="Pick another year." /></section>
       ) : (
         <>
           <div className="row-gap wrap no-print report-actions">
@@ -173,14 +160,14 @@ export default function Reports() {
           </div>
 
           <section className="stats-grid">
-            <Stat label="Orders" value={data.totals.orders} detail={data.cancelled ? `${data.cancelled} cancelled, not counted` : "Cancelled orders not counted"} />
-            <Stat label="Payout ($)" value={usd(data.totals.net_usd)} detail={`Sales ${usd(data.totals.sale_usd)} · fees ${usd(data.totals.fee_usd)}${data.totals.refund_usd ? ` · refunds ${usd(data.totals.refund_usd)}` : ""}${data.totals.charges_usd ? ` · statement charges ${usd(data.totals.charges_usd)}` : ""}`} />
-            <Stat label="Costs (₹)" value={inr(data.totals.cost_inr)} detail={`Making ${inr(data.totals.making_inr)} · shipping ${inr(data.totals.shipping_inr)}`} />
-            <Stat label="Profit (₹)" value={inr(data.totals.profit_inr)} detail={bestMonth ? `Best month: ${monthLabel(bestMonth.month)}` : ""} />
+            <Stat label="Earned" value={inr(data.totals.earned_inr)} detail="All money made" />
+            <Stat label="Charges" value={inr(data.totals.charges_inr)} detail="Fees, ads, refunds, bank cut" />
+            <Stat label="Investment" value={inr(data.totals.investment_inr)} detail="Making, packing, stock…" />
+            <Stat label="Profit" value={inr(data.totals.profit_inr)} detail={bestMonth ? `Best month: ${monthLabel(bestMonth.month)}` : ""} />
           </section>
 
           <section className="panel">
-            <div className="panel-heading"><div><h3>Profit by month</h3><p className="muted">₹, after eBay fees and all costs</p></div></div>
+            <div className="panel-heading"><div><h3>Profit by month</h3><p className="muted">₹, after charges and investment</p></div></div>
             <ProfitChart months={data.months} />
           </section>
 
@@ -189,10 +176,27 @@ export default function Reports() {
             <MoneyTable rows={data.months} firstLabel="Month" total={data.totals} nameOf={r => monthLabel(r.month)} />
           </section>
 
-          <section className="panel report-table">
-            <div className="panel-heading padded"><div><h3>By eBay account</h3></div></div>
-            <MoneyTable rows={data.accounts} firstLabel="Account" nameOf={r => r.name} showMaking />
+          <section className="panel">
+            <div className="panel-heading"><div><h3>By category</h3><p className="muted">Where money came from and went, {year}</p></div></div>
+            <ul className="ledger-list">
+              {data.categories.map(c => {
+                const info = kindInfo(c.kind);
+                return (
+                  <li key={`${c.kind}|${c.category}`}>
+                    <div><strong>{c.category}</strong><span>{info.label} · {c.count} entr{c.count === 1 ? "y" : "ies"}</span></div>
+                    <b className={info.tone}>{info.sign > 0 ? "+" : info.sign < 0 ? "−" : ""}{inr(c.amount_inr)}</b>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
+
+          {data.accounts.length > 1 && (
+            <section className="panel report-table">
+              <div className="panel-heading padded"><div><h3>By eBay account</h3></div></div>
+              <MoneyTable rows={data.accounts} firstLabel="Account" nameOf={r => r.name} />
+            </section>
+          )}
         </>
       )}
     </>

@@ -275,3 +275,45 @@ body:has(.auth-shell){background:#fff}
 .fin-money span.pos{color:#15803d}.fin-money span.neg{color:var(--red)}
 .fin-pending{font-size:12px;font-weight:600;color:#b45309;background:#fef3c7;border-radius:999px;padding:3px 10px;white-space:nowrap}
 .fin-note{margin:-4px 0 12px}
+
+/* ---- Money book ---- */
+.chip-row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.chip-row.tight{margin:-4px 0 4px}
+.chip.small{min-height:28px;padding:0 10px;font-size:12px}
+.book-sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.book-sum>div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.book-sum span{font-size:11px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.03em}
+.book-sum b{font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:640px){.book-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.book-sum>div:last-child{grid-column:span 2}}
+.book-list{list-style:none;margin:0;padding:0;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.book-list li{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.book-list li:last-child{border-bottom:0}
+.book-list li:hover{background:var(--mist)}
+.book-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.book-main span{font-size:12px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.book-amt{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.book-amt span{font-size:11px;color:var(--ink-2)}
+.kind-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:#94a3b8}
+.k-earned.kind-dot{background:#16a34a}.k-charge.kind-dot{background:#dc2626}.k-investment.kind-dot{background:#d97706}
+.k-received.kind-dot{background:#2563eb}.k-paid.kind-dot{background:#7c3aed}
+b.pos,.pos{color:#15803d}b.neg,.neg{color:var(--red)}b.in{color:#1d4ed8}b.out{color:#6d28d9}
+.kind-pick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+@media (max-width:520px){.kind-pick{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.kind-opt{border:1px solid var(--line);background:#fff;border-radius:8px;min-height:38px;font-weight:600;font-size:13px;color:var(--ink-2)}
+.kind-opt.on.k-earned{background:#dcfce7;border-color:#16a34a;color:#166534}
+.kind-opt.on.k-charge{background:#fee2e2;border-color:#dc2626;color:#991b1b}
+.kind-opt.on.k-investment{background:#fef3c7;border-color:#d97706;color:#92400e}
+.kind-opt.on.k-received{background:#dbeafe;border-color:#2563eb;color:#1e40af}
+.kind-opt.on.k-paid{background:#ede9fe;border-color:#7c3aed;color:#5b21b6}
+.amount-row{display:flex;gap:6px}
+.amount-row input{flex:1;min-width:0}
+.cur-toggle{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex-shrink:0}
+.cur-toggle button{border:0;background:#fff;width:38px;font-weight:700;color:var(--ink-2)}
+.cur-toggle button.on{background:var(--action);color:#fff}
+.small-gap{margin-top:4px}
+
+/* eBay connection on account cards, and eBay lines in the book */
+.ebay-box{border-top:1px solid var(--line, #e5e7eb);margin-top:10px;padding-top:10px;display:grid;gap:8px}
+.ebay-from{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted, #6b7280)}
+.ebay-from input{padding:6px 8px}
+.src-tag{font-style:normal;font-size:10.5px;font-weight:600;letter-spacing:.02em;margin-left:6px;padding:1px 6px;border-radius:999px;background:#eef3ff;color:#3a5bbf;vertical-align:1px}

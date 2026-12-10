@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { X, Loader2, Inbox, AlertTriangle, Clock } from "lucide-react";
+import { X, Loader2, Inbox } from "lucide-react";
 import { errorMessage } from "../lib/api";
-import { statusInfo } from "../lib/format";
 
 // Load data from an async function; reload() re-runs it.
 export function useLoad(loader, deps = []) {
@@ -77,22 +76,6 @@ export function Field({ label, hint, children, span }) {
       {children}
       {hint && <span className="field-hint">{hint}</span>}
     </label>
-  );
-}
-
-export function StatusBadge({ status }) {
-  const info = statusInfo(status);
-  return <span className={`status-badge s-${status}`}>{info.short}</span>;
-}
-
-// Late-order tag (optional feature). `info` comes from lateInfo().
-export function LateTag({ info, long }) {
-  if (!info) return null;
-  const Icon = info.level === "soon" ? Clock : AlertTriangle;
-  return (
-    <span className={`late-tag ${info.level}`} title={info.text}>
-      <Icon size={12} /> {long ? info.text : info.short}
-    </span>
   );
 }
 

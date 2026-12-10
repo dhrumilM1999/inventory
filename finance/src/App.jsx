@@ -1,11 +1,11 @@
-// Stockwise Hisab: a separate, private money app (payouts, eBay fees, costs, profit).
+// Stockwise Hisab: a separate, private money book (earned, charges, investment, payouts).
 // It has its own data and its own sign-in, apart from the Orders + Khata app.
 import { useEffect, useState } from "react";
-import { BarChart3, ClipboardList, LayoutDashboard, LockKeyhole, LogOut, Settings as SettingsIcon, Store } from "lucide-react";
+import { BarChart3, BookOpen, LayoutDashboard, LockKeyhole, LogOut, Settings as SettingsIcon, Store } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 import { Logo, LogoMark } from "./components/Logo";
 import Dashboard from "./pages/Dashboard";
-import Orders from "./pages/Orders";
+import Book from "./pages/Book";
 import Accounts from "./pages/Accounts";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
@@ -13,7 +13,7 @@ import { api } from "./lib/api";
 
 const PAGES = [
   { key: "dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, component: Dashboard },
-  { key: "orders", label: "Orders", short: "Orders", icon: ClipboardList, component: Orders },
+  { key: "book", label: "Money book", short: "Book", icon: BookOpen, component: Book },
   { key: "accounts", label: "eBay accounts", short: "Accounts", icon: Store, component: Accounts },
   { key: "reports", label: "Reports", short: "Reports", icon: BarChart3, component: Reports },
   { key: "settings", label: "Settings", short: "Settings", icon: SettingsIcon, component: Settings }
@@ -48,7 +48,7 @@ function Login({ onLogin }) {
         <section className="auth-card" aria-labelledby="auth-title">
           <Logo size={36} href="/" />
           <h2 id="auth-title">Private money book</h2>
-          <p className="muted">Payouts, eBay fees, costs and profit. Only you can see this.</p>
+          <p className="muted">Earnings, charges, investment and payouts. Only you can see this.</p>
           <form onSubmit={submit} className="auth-form">
             <label htmlFor="email">Email address</label>
             <input id="email" type="email" autoComplete="email" inputMode="email" value={email}

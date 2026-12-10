@@ -180,6 +180,34 @@ async function getOrderTransactions(token, orderId, marketplaceId) {
   return data.transactions || [];
 }
 
+// Follows `next` links until the list ends (or `max` pages).
+async function getAllPages(firstUrl, token, marketplaceId, listKey, max = 100) {
+  const out = [];
+  let url = firstUrl;
+  for (let page = 0; url && page < max; page += 1) {
+    const data = await apiGet(url, token, marketplaceId);
+    out.push(...(data[listKey] || []));
+    url = data.next || null;
+  }
+  return out;
+}
+
+// All money transactions (sales, fees, refunds, credits…) between two ISO times.
+function getTransactions(token, fromIso, toIso, marketplaceId) {
+  const url = `${config().hosts.apiz}/sell/finances/v1/transaction?` + new URLSearchParams({
+    filter: `transactionDate:[${fromIso}..${toIso}]`, limit: "1000", sort: "transactionDate"
+  });
+  return getAllPages(url, token, marketplaceId, "transactions");
+}
+
+// Payouts sent to the seller's bank between two ISO times.
+function getPayouts(token, fromIso, toIso, marketplaceId) {
+  const url = `${config().hosts.apiz}/sell/finances/v1/payout?` + new URLSearchParams({
+    filter: `payoutDate:[${fromIso}..${toIso}]`, limit: "200", sort: "payoutDate"
+  });
+  return getAllPages(url, token, marketplaceId, "payouts");
+}
+
 // Public key used to verify account-deletion notification signatures.
 const publicKeys = new Map();
 async function notificationPublicKey(kid) {
@@ -197,5 +225,5 @@ async function notificationPublicKey(kid) {
 module.exports = {
   SCOPES, config, isConfigured, EbayError, encrypt, decrypt,
   consentUrl, exchangeCode, accessTokenFor, forgetAccessToken,
-  getUser, getOrdersSince, getOrderTransactions, notificationPublicKey
+  getUser, getOrdersSince, getOrderTransactions, getTransactions, getPayouts, notificationPublicKey
 };

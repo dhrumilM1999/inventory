@@ -1,24 +1,45 @@
-// eBay accounts: payouts received (settlement), month report and monthly eBay charges.
-import { useState } from "react";
-import { ChevronLeft, ChevronRight, HandCoins, MessageCircle, Pencil, Plus, Store, Trash2, FileBarChart } from "lucide-react";
+// eBay accounts: each one's money from the book, and what is still to reach your bank.
+import { useEffect, useState } from "react";
+import { Link2, MessageCircle, Pencil, Plus, RefreshCw, Store, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
-import { usd, inr, shortDate, thisMonth, monthLabel, shiftMonth, whatsappLink } from "../lib/format";
+import { inr, shortDate, whatsappLink } from "../lib/format";
 import { PageHeader, Modal, Field, Empty, Loading, ErrorBanner, useLoad, useForm, useSubmit } from "../components/ui";
-import { SettlementModal, balanceText } from "../components/Settlement";
-import { StatementCard } from "../components/Statement";
 
-export default function Accounts({ settings }) {
+function holderMessage(account) {
+  const t = account.totals;
+  return [
+    `Hello${account.holder_name ? ` ${account.holder_name}` : ""},`, "",
+    `${account.name} hisab:`,
+    `Earned: ${inr(t.earned_inr)}`,
+    `eBay charges: ${inr(t.charges_inr)}`,
+    `Received so far: ${inr(t.received_inr - t.paid_inr)}`,
+    `Still to send: ${inr(t.pending_inr)}`
+  ].join("\n");
+}
+
+export default function Accounts({ go }) {
   const list = useLoad(() => api.accounts());
+  const status = useLoad(() => api.ebayStatus());
   const [editing, setEditing] = useState(null);
-  const [settling, setSettling] = useState(null);
-  const [report, setReport] = useState(null);
-  const rate = settings?.usd_inr_rate || 85;
+  const [notice, setNotice] = useState("");
+
+  // Back from the eBay login page: show the result once, then clean the address bar.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("ebay");
+    if (!result) return;
+    setNotice(result === "connected"
+      ? "eBay connected. Pick the start date and press “Get from eBay”."
+      : `eBay: ${params.get("reason") || "could not connect."}`);
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.hash}`);
+  }, []);
 
   return (
     <>
       <PageHeader eyebrow="HISAB" title="eBay accounts">
         <button className="primary-btn small" onClick={() => setEditing("new")}><Plus size={16} /> Add account</button>
       </PageHeader>
+      {notice && <div className="notice-banner" role="status">{notice}</div>}
       <ErrorBanner error={list.error} onRetry={list.reload} />
       {list.loading && !list.data ? <Loading /> : list.data?.length ? (
         <section className="card-grid">
@@ -29,14 +50,23 @@ export default function Accounts({ settings }) {
                 <button className="icon-btn" onClick={() => setEditing(a)} aria-label={`Edit ${a.name}`}><Pencil size={15} /></button>
               </div>
               <dl className="mini-totals">
-                <div><dt>Payout (₹)</dt><dd>{inr(a.balance.payout_inr)}</dd></div>
-                <div><dt>Received</dt><dd>{inr(a.balance.received_inr)}</dd></div>
-                <div><dt>Still to come</dt><dd className={a.balance.due_inr > 0 ? "due" : "pos"}>{inr(a.balance.due_inr)}</dd></div>
+                <div><dt>Earned</dt><dd className="pos">{inr(a.totals.earned_inr)}</dd></div>
+                <div><dt>Charges</dt><dd className="neg">{inr(a.totals.charges_inr)}</dd></div>
+                <div><dt>Received</dt><dd>{inr(a.totals.received_inr - a.totals.paid_inr)}</dd></div>
+                <div><dt>Profit</dt><dd className={a.totals.profit_inr < 0 ? "neg" : "pos"}>{inr(a.totals.profit_inr)}</dd></div>
               </dl>
-              <p className="field-hint">{balanceText(a.balance.due_inr)}</p>
+              <p className="field-hint">
+                {a.totals.pending_inr > 0 ? <>Still to reach your bank: <b>{inr(a.totals.pending_inr)}</b></>
+                  : a.totals.pending_inr < 0 ? <>Received {inr(-a.totals.pending_inr)} more than earned</> : "All settled"}
+              </p>
+              <EbayBox account={a} configured={status.data?.configured} onChanged={list.reload} />
               <div className="row-gap wrap">
-                <button className="primary-btn small" onClick={() => setSettling(a)}><HandCoins size={15} /> Payouts</button>
-                <button className="ghost-btn" onClick={() => setReport(a)}><FileBarChart size={15} /> Month report</button>
+                <button className="primary-btn small" onClick={() => go("book")}>Money book</button>
+                {a.holder_phone && (
+                  <a className="wa-btn" href={whatsappLink(a.holder_phone, holderMessage(a))} target="_blank" rel="noreferrer">
+                    <MessageCircle size={15} /> Send hisab
+                  </a>
+                )}
               </div>
             </article>
           ))}
@@ -47,9 +77,66 @@ export default function Accounts({ settings }) {
         <AccountForm account={editing === "new" ? null : editing} onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); list.reload(); }} />
       )}
-      {settling && <SettlementModal account={settling} rate={rate} onClose={() => setSettling(null)} onChanged={list.reload} />}
-      {report && <Report account={report} rate={rate} onClose={() => setReport(null)} onChanged={list.reload} />}
     </>
+  );
+}
+
+// Connect to eBay, choose the first day, and get earnings, charges and payouts.
+function EbayBox({ account, configured, onChanged }) {
+  const [from, setFrom] = useState(account.ebay_sync_from || account.suggest_from || "");
+  const [result, setResult] = useState(null);
+  const job = useSubmit();
+
+  async function connect() {
+    const data = await job.run(() => api.ebayConnect(account.id));
+    if (data?.url) window.location.assign(data.url);
+  }
+  async function sync() {
+    const changedStart = from && from !== account.ebay_sync_from;
+    if (changedStart && account.ebay_sync_from &&
+      !window.confirm(`Read everything from eBay again, starting ${shortDate(from)}?`)) return;
+    const data = await job.run(() => api.ebaySync(account.id, changedStart ? from : undefined));
+    if (data) { setResult(data); onChanged(); }
+  }
+  async function disconnect() {
+    if (!window.confirm(`Disconnect eBay from "${account.name}"? Lines already got from eBay stay.`)) return;
+    if (await job.run(() => api.ebayDisconnect(account.id).then(() => true))) onChanged();
+  }
+
+  if (configured === false && !account.ebay_connected) return null;
+  if (!account.ebay_connected) {
+    return (
+      <div className="ebay-box">
+        <p className="field-hint">Connect eBay to get earnings, fees and payouts by itself.</p>
+        <button className="ghost-btn small" onClick={connect} disabled={job.busy}><Link2 size={14} /> Connect eBay</button>
+        <ErrorBanner error={job.error} />
+      </div>
+    );
+  }
+  return (
+    <div className="ebay-box">
+      <p className="field-hint">
+        eBay: <b>{account.ebay_username || "connected"}</b>
+        {account.ebay_synced_at ? <> · last got {shortDate(account.ebay_synced_at.slice(0, 10))}</> : " · not got yet"}
+      </p>
+      <div className="row-gap wrap">
+        <label className="ebay-from">From
+          <input type="date" value={from} max={new Date().toISOString().slice(0, 10)} onChange={e => setFrom(e.target.value)} />
+        </label>
+        <button className="primary-btn small" onClick={sync} disabled={job.busy || !from}>
+          <RefreshCw size={14} className={job.busy ? "spin" : ""} /> {job.busy ? "Getting…" : "Get from eBay"}
+        </button>
+        <button className="ghost-btn small" onClick={disconnect} disabled={job.busy}>Disconnect</button>
+      </div>
+      {!account.ebay_sync_from && <p className="field-hint">Lines you typed yourself for days before this date stay as they are. Pick a day after them so nothing counts twice.</p>}
+      {result && (
+        <p className="field-hint">
+          Done: {result.added} new, {result.updated} updated{result.removed ? `, ${result.removed} removed` : ""} lines
+          {result.skipped ? ` · ${result.skipped} not in $ skipped` : ""}.
+        </p>
+      )}
+      <ErrorBanner error={job.error} />
+    </div>
   );
 }
 
@@ -62,7 +149,7 @@ function AccountForm({ account, onClose, onSaved }) {
     if (result) onSaved();
   }
   async function remove() {
-    if (!window.confirm(`Delete "${account.name}"? Only works if it has no orders, charges or payouts.`)) return;
+    if (!window.confirm(`Delete "${account.name}"? Its money book lines stay, without an account.`)) return;
     const ok = await save.run(() => api.deleteAccount(account.id).then(() => true));
     if (ok) onSaved();
   }
@@ -81,64 +168,6 @@ function AccountForm({ account, onClose, onSaved }) {
           <button className="primary-btn small" disabled={save.busy}>Save</button>
         </div>
       </form>
-    </Modal>
-  );
-}
-
-function reportMessage({ account, month, totals, orders }) {
-  return [
-    `Hello${account.holder_name ? ` ${account.holder_name}` : ""},`, "",
-    `${account.name} – ${monthLabel(month)}`,
-    `Orders: ${totals.orders}`,
-    `Sales: ${usd(totals.sale_usd)}`,
-    `eBay fees: ${usd(totals.fee_usd)}`,
-    ...(totals.refund_usd ? [`Refunds: ${usd(totals.refund_usd)}`] : []),
-    ...(totals.charges_usd ? [`Other eBay charges (statement): ${usd(totals.charges_usd)}`] : []),
-    `Payout: ${usd(totals.net_usd)}`, "",
-    ...orders.filter(o => o.status !== "cancelled").slice(0, 20).map(o => `• ${shortDate(o.order_date)} – ${o.product_name} – ${usd(o.net_usd)}`)
-  ].join("\n");
-}
-
-function Report({ account, rate, onClose, onChanged }) {
-  const [month, setMonth] = useState(thisMonth());
-  const report = useLoad(() => api.accountReport(account.id, month), [account.id, month]);
-  const data = report.data;
-  return (
-    <Modal title={`${account.name} · month report`} onClose={onClose} wide>
-      <div className="month-switch">
-        <button className="icon-btn" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month"><ChevronLeft size={18} /></button>
-        <strong>{monthLabel(month)}</strong>
-        <button className="icon-btn" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month"><ChevronRight size={18} /></button>
-      </div>
-      <ErrorBanner error={report.error} onRetry={report.reload} />
-      {!data ? <Loading /> : (
-        <>
-          <div className="money-preview">
-            <div><span>Orders</span><strong>{data.totals.orders}</strong></div>
-            <div><span>Sales</span><strong>{usd(data.totals.sale_usd)}</strong></div>
-            <div><span>eBay fees</span><strong>{usd(data.totals.fee_usd)}</strong></div>
-            <div><span>Payout</span><strong>{usd(data.totals.net_usd)}</strong></div>
-            <div><span>Profit (₹)</span><strong>{inr(data.totals.profit_inr)}</strong></div>
-          </div>
-          {data.totals.charges_usd ? <p className="field-hint">Payout is after {usd(data.totals.charges_usd)} of eBay statement charges.</p> : null}
-          <StatementCard account={account} month={month} statement={data.statement} rate={rate}
-            onChanged={() => { report.reload(); onChanged(); }} />
-          {data.orders.length ? (
-            <ul className="ledger-list">
-              {data.orders.map(o => (
-                <li key={o.id}>
-                  <div><strong>{o.product_name}</strong><span>{shortDate(o.order_date)}{o.status === "cancelled" ? " · Cancelled" : ""}</span></div>
-                  <b>{usd(o.net_usd)}</b>
-                  <span />
-                </li>
-              ))}
-            </ul>
-          ) : <p className="muted">No orders this month.</p>}
-          <a className="wa-btn" href={whatsappLink(account.holder_phone, reportMessage(data))} target="_blank" rel="noreferrer">
-            <MessageCircle size={16} /> Send on WhatsApp
-          </a>
-        </>
-      )}
     </Modal>
   );
 }

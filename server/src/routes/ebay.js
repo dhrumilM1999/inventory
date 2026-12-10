@@ -59,6 +59,7 @@ publicRouter.get("/callback", asyncRoute(async (req, res) => {
   if (!saved || Date.now() - new Date(saved.created_at).getTime() > STATE_TTL_MS) {
     return back("error", "The connect link expired. Please try again.");
   }
+  if (saved.fin_account_id) return finishHisab(res, saved, code, denied);
   if (denied || !code) return back("error", "eBay access was not granted.");
 
   try {
@@ -83,6 +84,36 @@ publicRouter.get("/callback", asyncRoute(async (req, res) => {
     back("error", err instanceof ebay.EbayError ? err.message : "Could not connect to eBay.");
   }
 }));
+
+// The consent flow started from Hisab: save the connection on the Hisab account
+// and go back to Hisab. Nothing is written to the Orders app or the activity log.
+const financeUrl = () => (process.env.FINANCE_ORIGIN || "http://localhost:5174").split(",")[0].trim().replace(/\/$/, "");
+
+async function finishHisab(res, saved, code, denied) {
+  const back = (status, reason) => {
+    const params = new URLSearchParams({ ebay: status });
+    if (reason) params.set("reason", reason.slice(0, 200));
+    res.redirect(`${financeUrl()}/?${params}#accounts`);
+  };
+  if (denied || !code) return back("error", "eBay access was not granted.");
+  try {
+    const tokens = await ebay.exchangeCode(String(code));
+    const user = await ebay.getUser(tokens.access_token).catch(() => ({}));
+    const { error } = await db.from("fin_accounts").update({
+      refresh_token_enc: ebay.encrypt(tokens.refresh_token),
+      refresh_token_expires_at: new Date(Date.now() + (tokens.refresh_token_expires_in || 0) * 1000).toISOString(),
+      ebay_user_id: user.userId || null,
+      ebay_username: user.username || null,
+      connected_at: new Date().toISOString()
+    }).eq("id", saved.fin_account_id).eq("user_id", saved.user_id);
+    check(error);
+    ebay.forgetAccessToken(saved.fin_account_id);
+    back("connected");
+  } catch (err) {
+    console.error("Hisab eBay connect failed:", err.message, err.details || "");
+    back("error", err instanceof ebay.EbayError ? err.message : "Could not connect to eBay.");
+  }
+}
 
 // Marketplace Account Deletion: challenge (GET) and notifications (POST).
 publicRouter.get("/account-deletion", (req, res) => {
@@ -130,6 +161,11 @@ publicRouter.post("/account-deletion", asyncRoute(async (req, res) => {
       refresh_token_expires_at: null, connected_at: null
     }).eq("ebay_user_id", userId);
     check(error);
+    const { error: finError } = await db.from("fin_accounts").update({
+      ebay_user_id: null, ebay_username: null, refresh_token_enc: null,
+      refresh_token_expires_at: null, connected_at: null
+    }).eq("ebay_user_id", userId);
+    check(finError);
   }
   res.status(204).end();
 }));

@@ -1,6 +1,6 @@
-// Settings: default $→₹ rate for new orders, optional automatic market rate.
+// Settings: default $→₹ rate for new $ entries, optional automatic market rate.
 import { useEffect, useState } from "react";
-import { ListChecks, TrendingUp } from "lucide-react";
+import { TrendingUp } from "lucide-react";
 import { api } from "../lib/api";
 import { PageHeader, Field, Loading, ErrorBanner, Switch, useSubmit } from "../components/ui";
 
@@ -28,20 +28,8 @@ export default function Settings({ settings, onSettings }) {
     <>
       <PageHeader eyebrow="HISAB" title="Settings" />
       <section className="panel narrow">
-        <h3>New orders</h3>
-        <div className="feature-row">
-          <span className="feature-icon"><ListChecks size={16} /></span>
-          <div className="feature-text">
-            <strong>Only order earnings</strong>
-            <span>New orders ask for one amount: the order earnings eBay shows. Off: enter eBay's full breakdown (order total, sales tax, delivery fees, transaction fees, ad fee, other fees, refund).</span>
-          </div>
-          <Switch checked={settings.simple_entry} label="Only order earnings" disabled={save.busy} onChange={value => apply({ simple_entry: value })} />
-        </div>
-      </section>
-
-      <section className="panel narrow">
         <h3>$ → ₹ rate</h3>
-        <p className="muted">Used as the default for new orders and payouts. Each order keeps its own rate.</p>
+        <p className="muted">The default rate for new $ entries. Each entry keeps its own rate.</p>
         <form className="form" onSubmit={e => { e.preventDefault(); apply({ usd_inr_rate: rate }); }}>
           <Field label="1 USD in ₹" hint={settings.auto_rate ? `Set automatically${updated ? ` · updated ${updated}` : ""}` : ""}>
             <input type="number" step="0.0001" min="0.0001" value={rate} onChange={e => setRate(e.target.value)} disabled={settings.auto_rate} required />
