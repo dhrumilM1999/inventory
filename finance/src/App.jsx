@@ -1,9 +1,10 @@
 // Stockwise Hisab: a separate, private money book (earned, charges, investment, payouts).
 // It has its own data and its own sign-in, apart from the Orders + Khata app.
 import { useEffect, useState } from "react";
-import { BarChart3, BookOpen, LayoutDashboard, LockKeyhole, LogOut, Settings as SettingsIcon, Store } from "lucide-react";
+import { BarChart3, BookOpen, House, LockKeyhole, Settings as SettingsIcon, Store } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase";
-import { Logo, LogoMark } from "./components/Logo";
+import { LogoMark } from "./components/Logo";
+import { FormRow, Group } from "./components/ui";
 import Dashboard from "./pages/Dashboard";
 import Book from "./pages/Book";
 import Accounts from "./pages/Accounts";
@@ -12,13 +13,13 @@ import Settings from "./pages/Settings";
 import { api } from "./lib/api";
 
 const PAGES = [
-  { key: "dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, component: Dashboard },
+  { key: "dashboard", label: "Home", icon: House, component: Dashboard },
   { key: "book", label: "Money book", short: "Book", icon: BookOpen, component: Book },
   { key: "accounts", label: "eBay accounts", short: "Accounts", icon: Store, component: Accounts },
-  { key: "reports", label: "Reports", short: "Reports", icon: BarChart3, component: Reports },
-  { key: "settings", label: "Settings", short: "Settings", icon: SettingsIcon, component: Settings }
+  { key: "reports", label: "Reports", icon: BarChart3, component: Reports },
+  { key: "settings", label: "Settings", icon: SettingsIcon, component: Settings }
 ];
-const BASE_TITLE = "Stockwise Hisab";
+const BASE_TITLE = "Hisab";
 
 function Login({ onLogin }) {
   const [email, setEmail] = useState("");
@@ -43,26 +44,28 @@ function Login({ onLogin }) {
   }
 
   return (
-    <div className="auth-shell single">
-      <main className="auth-main">
-        <section className="auth-card" aria-labelledby="auth-title">
-          <Logo size={36} href="/" />
-          <h2 id="auth-title">Private money book</h2>
-          <p className="muted">Earnings, charges, investment and payouts. Only you can see this.</p>
-          <form onSubmit={submit} className="auth-form">
-            <label htmlFor="email">Email address</label>
-            <input id="email" type="email" autoComplete="email" inputMode="email" value={email}
-              onChange={e => setEmail(e.target.value)} required />
-            <label htmlFor="password">Password</label>
-            <input id="password" type="password" autoComplete="current-password" value={password}
-              onChange={e => setPassword(e.target.value)} minLength={6} required />
-            {message && <div className="notice" role="status">{message}</div>}
-            <button className="primary-btn" disabled={busy}>{busy ? "Please wait..." : "Sign in"}</button>
-          </form>
-          <div className="secure-note"><LockKeyhole size={15} /> Separate from the Orders app — signing in here doesn't open it</div>
-        </section>
-      </main>
-    </div>
+    <main className="auth">
+      <section className="auth-card" aria-labelledby="auth-title">
+        <LogoMark size={76} />
+        <h1 id="auth-title">Hisab</h1>
+        <p>Your private eBay money book: earnings, charges, investment and payouts.</p>
+        <form onSubmit={submit}>
+          <Group>
+            <FormRow label="Email">
+              <input type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" value={email}
+                onChange={e => setEmail(e.target.value)} required />
+            </FormRow>
+            <FormRow label="Password">
+              <input type="password" autoComplete="current-password" placeholder="Required" value={password}
+                onChange={e => setPassword(e.target.value)} minLength={6} required />
+            </FormRow>
+          </Group>
+          {message && <div className="banner error" role="alert">{message}</div>}
+          <button className="btn" disabled={busy}>{busy ? "Signing in…" : "Sign In"}</button>
+        </form>
+        <div className="auth-foot"><LockKeyhole size={14} /> Separate from the Orders app</div>
+      </section>
+    </main>
   );
 }
 
@@ -74,6 +77,7 @@ const pageFromHash = () => {
 function Shell({ session, onLogout }) {
   const [page, setPage] = useState(pageFromHash);
   const [settings, setSettings] = useState(null);
+  const [syncTick, setSyncTick] = useState(0);
 
   useEffect(() => {
     const onHash = () => { setPage(pageFromHash()); window.scrollTo(0, 0); };
@@ -81,47 +85,39 @@ function Shell({ session, onLogout }) {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
   useEffect(() => { api.settings().then(setSettings).catch(() => {}); }, []);
+  // Quietly get new money from eBay when the app opens (only accounts not got in the last few hours).
+  useEffect(() => {
+    api.ebaySyncAll(true)
+      .then(r => { if (r.results?.some(x => x.added || x.updated || x.removed)) setSyncTick(t => t + 1); })
+      .catch(() => {});
+  }, []);
 
   const current = PAGES.find(p => p.key === page) || PAGES[0];
   useEffect(() => { document.title = `${current.label} · ${BASE_TITLE}`; }, [current]);
   const go = key => { window.location.hash = key; };
   const Current = current.component;
-  const email = session.user.email || "";
 
   return (
-    <div className="app-shell">
-      <header className="app-bar">
-        <Logo size={30} />
-        <button className="icon-btn" onClick={onLogout} aria-label="Sign out" title="Sign out"><LogOut size={19} /></button>
-      </header>
+    <div className="app">
       <aside className="sidebar" aria-label="Main navigation">
-        <Logo />
-        <div className="nav-label">HISAB</div>
-        <nav>
-          {PAGES.map(({ key, label, icon: Icon }) => (
-            <a key={key} href={`#${key}`} className={`nav-item ${current.key === key ? "active" : ""}`}
-              aria-current={current.key === key ? "page" : undefined}>
-              <Icon size={18} /> <span>{label}</span>
-            </a>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="user-mini">
-            <div className="avatar" aria-hidden="true">{(email || "U")[0].toUpperCase()}</div>
-            <div className="user-info"><strong title={email}>{email}</strong><span>Signed in</span></div>
-          </div>
-          <button className="logout-btn" onClick={onLogout}><LogOut size={17} /> <span>Sign out</span></button>
-        </div>
+        <a className="brand" href="#dashboard"><LogoMark size={30} /> Hisab</a>
+        {PAGES.map(({ key, label, icon: Icon }) => (
+          <a key={key} href={`#${key}`} className={`side ${current.key === key ? "on" : ""}`}
+            aria-current={current.key === key ? "page" : undefined}>
+            <Icon /> {label}
+          </a>
+        ))}
+        <div className="side-foot" title={session.user.email}>{session.user.email}</div>
       </aside>
-      <main className="main-area" id="main">
-        <Current key={current.key} go={go} settings={settings} onSettings={setSettings} />
+      <main className="content" id="main">
+        <Current key={current.key} go={go} settings={settings} onSettings={setSettings}
+          syncTick={syncTick} onSynced={() => setSyncTick(t => t + 1)} session={session} onLogout={onLogout} />
       </main>
-      <nav className="bottom-nav" aria-label="Main navigation">
+      <nav className="tabbar" aria-label="Main navigation">
         {PAGES.map(({ key, label, short, icon: Icon }) => (
-          <a key={key} href={`#${key}`} className={current.key === key ? "active" : ""}
-            aria-current={current.key === key ? "page" : undefined} aria-label={label}>
-            <span className="nav-ico"><Icon size={20} /></span>
-            <span>{short}</span>
+          <a key={key} href={`#${key}`} className={current.key === key ? "on" : ""}
+            aria-current={current.key === key ? "page" : undefined}>
+            <Icon /><span>{short || label}</span>
           </a>
         ))}
       </nav>
@@ -146,8 +142,8 @@ export default function App() {
   }
 
   if (!supabaseConfigured) {
-    return <main className="boot"><LogoMark size={52} /><h1>Connect your database</h1><p className="muted">Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to finance/.env.</p></main>;
+    return <main className="boot"><LogoMark size={60} /><h1>Connect your database</h1><p>Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to finance/.env.</p></main>;
   }
-  if (checking) return <main className="boot"><LogoMark size={52} /><span>Loading…</span></main>;
+  if (checking) return <main className="boot"><LogoMark size={60} /></main>;
   return session ? <Shell session={session} onLogout={logout} /> : <Login onLogin={setSession} />;
 }

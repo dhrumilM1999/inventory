@@ -1,85 +1,138 @@
-// Dashboard: this month's money, where it went, and what is still to reach your bank.
+// Home: what's still to reach your bank, money sitting in eBay right now, and this month.
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, DollarSign, IndianRupee, Receipt, RefreshCw, TrendingUp } from "lucide-react";
+import {
+  AlertTriangle, Banknote, ChevronLeft, ChevronRight, Clock, Hammer, Hourglass, Lock, ReceiptText,
+  RefreshCw, Send, TrendingUp, Wallet
+} from "lucide-react";
 import { api } from "../lib/api";
-import { usd, inr, thisMonth, monthLabel, shiftMonth, kindInfo } from "../lib/format";
-import { PageHeader, Stat, Loading, ErrorBanner, Empty, useLoad } from "../components/ui";
+import { usd, inr, thisMonth, monthLabel, shiftMonth, kindInfo, shortDate, pct } from "../lib/format";
+import { lineIcon } from "../components/icons";
+import { Page, BarButton, Group, Row, Tile, Loading, ErrorBanner, Empty, Notice, useLoad } from "../components/ui";
 
-export default function Dashboard({ go }) {
+const money = a => (!a?.currency || a.currency === "USD" ? usd(a?.value) : `${a.currency} ${a.value}`);
+
+// Money in eBay right now, per connected account (live from eBay, not saved).
+function EbayNow({ live, go }) {
+  if (!live?.accounts?.length) return null;
+  return live.accounts.map(acc => (
+    <Group key={acc.id} header={live.accounts.length > 1 ? `In eBay now · ${acc.name}` : "In eBay now"}
+      footer={acc.error ? null : acc.last_paid ? `Last payout ${money(acc.last_paid.amount)} on ${shortDate(acc.last_paid.date)}.` : "Live from eBay."}>
+      {acc.error ? (
+        <Row icon={AlertTriangle} color="orange" title="Couldn't reach eBay" sub={acc.error} wrap onPress={() => go("accounts")} />
+      ) : (
+        <>
+          <Row icon={Wallet} color="green" title="Available" sub="Ready for the next payout" value={money(acc.funds.available)} />
+          <Row icon={Hourglass} color="orange" title="Processing" sub="Waiting a few days after the sale" value={money(acc.funds.processing)} />
+          {acc.funds.on_hold.value > 0 && <Row icon={Lock} color="red" title="On hold" sub="Held by eBay" value={money(acc.funds.on_hold)} tone="neg" />}
+          <Row title="Total in eBay" value={money(acc.funds.total)} />
+          {acc.on_the_way.map(p => (
+            <Row key={p.id} icon={Send} color="blue" title="On the way to your bank" sub={p.memo || `Started ${shortDate(p.date)}`}
+              value={money(p.amount)} tone="in" wrap />
+          ))}
+          {acc.failed.map(p => (
+            <Row key={p.id} icon={AlertTriangle} color="red" title="Payout failed" sub={`${shortDate(p.date)} · ${p.memo || p.status}`}
+              value={money(p.amount)} tone="neg" wrap />
+          ))}
+        </>
+      )}
+    </Group>
+  ));
+}
+
+export default function Dashboard({ go, syncTick }) {
   const [month, setMonth] = useState(thisMonth());
-  const dash = useLoad(() => api.dashboard(month), [month]);
+  const dash = useLoad(() => api.dashboard(month), [month, syncTick]);
+  const live = useLoad(() => api.ebayLive().catch(() => null), []);
   const data = dash.data;
   const t = data?.totals;
   const a = data?.allTime;
-  const spent = data?.categories.filter(c => kindInfo(c.kind).sign !== 0) || [];
+  const cats = data?.categories || [];
+
+  // Split this month's charges for the "How much eBay took" bar.
+  const sumOf = re => cats.filter(c => c.kind === "charge" && re.test(c.category)).reduce((s, c) => s + c.amount_inr, 0);
+  const feeParts = t ? [
+    { label: "eBay fees", value: sumOf(/ebay fees|other ebay fees/i), color: "var(--red)" },
+    { label: "Ads", value: sumOf(/ad fee/i), color: "var(--orange)" },
+    { label: "Refunds", value: sumOf(/refund|dispute/i), color: "var(--purple)" }
+  ] : [];
+  const other = t ? t.charges_inr - feeParts.reduce((s, p) => s + p.value, 0) : 0;
+  if (other > 0.5) feeParts.push({ label: "Other", value: other, color: "var(--gray)" });
+  const shownParts = feeParts.filter(p => p.value > 0);
+
+  const refresh = () => { dash.reload(); live.reload(); };
 
   return (
-    <>
-      <PageHeader eyebrow="HISAB" title="Dashboard">
-        <div className="month-switch">
-          <button className="icon-btn" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month"><ChevronLeft size={18} /></button>
-          <strong>{monthLabel(month)}</strong>
-          <button className="icon-btn" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month"><ChevronRight size={18} /></button>
-        </div>
-        <button className="refresh-btn" onClick={dash.reload} disabled={dash.loading} aria-label="Refresh">
-          <RefreshCw size={16} className={dash.loading ? "spin" : ""} /> <span className="label">Refresh</span>
-        </button>
-      </PageHeader>
-
+    <Page title="Hisab" subtitle="Your eBay money at a glance"
+      right={<BarButton icon={RefreshCw} label="Refresh" circle onClick={refresh} disabled={dash.loading} spin={dash.loading} />}>
       <ErrorBanner error={dash.error} onRetry={dash.reload} />
-      {!data ? <Loading text="Loading… (the server may take up to a minute to wake up)" /> : (
+      {!data ? <Loading text="Loading… the server may take a minute to wake up" /> : (
         <>
-          <section className="stats-grid">
-            <Stat label="Earned" value={inr(t.earned_inr)} detail={t.earned_usd ? `${usd(t.earned_usd)} from eBay` : "Nothing this month"} icon={DollarSign} tone="green" />
-            <Stat label="Charges" value={inr(t.charges_inr)} detail={t.charges_usd ? `${usd(t.charges_usd)} taken off` : "Fees, ads, refunds"} icon={Receipt} tone="red" />
-            <Stat label="Investment" value={inr(t.investment_inr)} detail="Making, packing, stock…" icon={IndianRupee} tone="amber" />
-            <Stat label="Profit" value={inr(t.profit_inr)} detail="Earned − charges − investment" icon={TrendingUp} tone={t.profit_inr < 0 ? "red" : "green"} />
+          <section className={`hero ${a.pending_inr <= 0 ? "green" : ""}`}>
+            <div className="hero-label">Still to reach your bank</div>
+            <div className="hero-amount">{inr(Math.max(0, a.pending_inr))}</div>
+            <div className="hero-sub">{a.pending_inr > 0 ? "Earned after charges, minus what you received" : "All settled"}</div>
+            <div className="hero-row">
+              <div><span>Received</span><b>{inr(a.received_inr - a.paid_inr)}</b></div>
+              <div><span>Total profit</span><b>{inr(a.profit_inr)}</b></div>
+            </div>
           </section>
 
-          <section className="panel">
-            <div className="panel-heading">
-              <div><h3>Still to reach your bank</h3><p className="muted">All months: earned − charges − received</p></div>
-              <button className="link-btn" onClick={() => go("book")}>Money book →</button>
-            </div>
-            <div className={`big-number ${a.pending_inr > 0 ? "due" : ""}`}>{inr(a.pending_inr)}</div>
-            <p className="muted small-gap">Received so far {inr(a.received_inr - a.paid_inr)} · total profit {inr(a.profit_inr)}</p>
+          <EbayNow live={live.data} go={go} />
+
+          <div className="month-pill">
+            <BarButton icon={ChevronLeft} label="Previous month" circle onClick={() => setMonth(shiftMonth(month, -1))} />
+            <strong>{monthLabel(month)}</strong>
+            <BarButton icon={ChevronRight} label="Next month" circle onClick={() => setMonth(shiftMonth(month, 1))} disabled={month >= thisMonth()} />
+          </div>
+
+          <section className="tiles four">
+            <Tile label="Earned" icon={Banknote} color="green" value={inr(t.earned_inr)} sub={t.earned_usd ? usd(t.earned_usd) : "—"} />
+            <Tile label="Charges" icon={ReceiptText} color="red" value={inr(t.charges_inr)} sub={t.charges_usd ? usd(t.charges_usd) : "—"} />
+            <Tile label="Investment" icon={Hammer} color="orange" value={inr(t.investment_inr)} sub="Making, packing…" />
+            <Tile label="Profit" icon={TrendingUp} color={t.profit_inr < 0 ? "red" : "green"} value={inr(t.profit_inr)}
+              tone={t.profit_inr < 0 ? "neg" : ""} sub={t.earned_inr ? `${pct(t.profit_inr, t.earned_inr)} of earned` : "—"} />
           </section>
 
-          <section className="panel">
-            <div className="panel-heading">
-              <div><h3>Where the money went</h3><p className="muted">{monthLabel(data.month)}</p></div>
-              <button className="link-btn" onClick={() => go("reports")}>Reports →</button>
-            </div>
-            {spent.length ? (
-              <ul className="ledger-list">
-                {spent.map(c => {
-                  const info = kindInfo(c.kind);
-                  return (
-                    <li key={`${c.kind}|${c.category}`}>
-                      <div><strong>{c.category}</strong><span>{info.label}{c.count > 1 ? ` · ${c.count} entries` : ""}</span></div>
-                      <b className={info.tone}>{info.sign > 0 ? "+" : "−"}{inr(c.amount_inr)}</b>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : <Empty title="Nothing this month" text="Add entries in the money book." />}
-          </section>
+          {t.earned_inr > 0 && shownParts.length > 0 && (
+            <Group header="How much eBay took" footer={`Charges were ${pct(t.charges_inr, t.earned_inr)} of what you earned in ${monthLabel(month)}.`}>
+              <div className="card-pad">
+                <div className="meter" role="img" aria-label={`Charges ${pct(t.charges_inr, t.earned_inr)} of earned`}>
+                  {shownParts.map(p => (
+                    <i key={p.label} style={{ width: `${Math.min(100, (p.value / t.earned_inr) * 100)}%`, background: p.color }} />
+                  ))}
+                </div>
+                <div className="meter-legend">
+                  {shownParts.map(p => <span key={p.label}><i style={{ background: p.color }} />{p.label} {pct(p.value, t.earned_inr)}</span>)}
+                </div>
+              </div>
+            </Group>
+          )}
+
+          <Group header="Where the money went" action={<button onClick={() => go("book")}>See all</button>}>
+            {cats.length ? cats.map(c => {
+              const info = kindInfo(c.kind);
+              const ic = lineIcon(c.kind, c.category);
+              return (
+                <Row key={`${c.kind}|${c.category}`} icon={ic.icon} color={ic.color} title={c.category}
+                  sub={`${info.label}${c.count > 1 ? ` · ${c.count} lines` : ""}`}
+                  value={`${info.sign > 0 ? "+" : info.sign < 0 ? "−" : ""}${inr(c.amount_inr)}`} tone={info.tone} />
+              );
+            }) : <Empty icon={Clock} title="Nothing this month" text="Add lines in the money book, or get them from eBay." />}
+          </Group>
 
           {data.accounts.length > 1 && (
-            <section className="panel">
-              <div className="panel-heading"><div><h3>By eBay account</h3><p className="muted">All months</p></div></div>
-              <ul className="ledger-list">
-                {data.accounts.map(acc => (
-                  <li key={acc.id}>
-                    <div><strong>{acc.name}</strong><span>profit {inr(acc.totals.profit_inr)}</span></div>
-                    <b>{inr(acc.totals.pending_inr)} to come</b>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <Group header="By eBay account" footer="All months.">
+              {data.accounts.map(acc => (
+                <Row key={acc.id} title={acc.name} sub={`Profit ${inr(acc.totals.profit_inr)}`}
+                  value={inr(acc.totals.pending_inr)} valueSub="to come" onPress={() => go("accounts")} />
+              ))}
+            </Group>
+          )}
+          {live.data && !live.data.accounts.length && (
+            <Notice>Connect eBay on the Accounts tab to see money in eBay and payouts on the way.</Notice>
           )}
         </>
       )}
-    </>
+    </Page>
   );
 }

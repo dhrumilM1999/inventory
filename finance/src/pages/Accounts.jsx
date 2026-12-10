@@ -1,9 +1,9 @@
-// eBay accounts: each one's money from the book, and what is still to reach your bank.
+// eBay accounts: each one's money from the book, its eBay connection, and what is still to reach your bank.
 import { useEffect, useState } from "react";
-import { Link2, MessageCircle, Pencil, Plus, RefreshCw, Store, Trash2 } from "lucide-react";
+import { BookOpen, CalendarDays, Link2, MessageCircle, Plus, RefreshCw, Store, Unlink, UserRound } from "lucide-react";
 import { api } from "../lib/api";
 import { inr, shortDate, whatsappLink } from "../lib/format";
-import { PageHeader, Modal, Field, Empty, Loading, ErrorBanner, useLoad, useForm, useSubmit } from "../components/ui";
+import { Page, BarButton, Group, Row, Sheet, FormRow, Empty, Loading, ErrorBanner, Notice, useLoad, useForm, useSubmit } from "../components/ui";
 
 function holderMessage(account) {
   const t = account.totals;
@@ -17,7 +17,7 @@ function holderMessage(account) {
   ].join("\n");
 }
 
-export default function Accounts({ go }) {
+export default function Accounts({ go, onSynced }) {
   const list = useLoad(() => api.accounts());
   const status = useLoad(() => api.ebayStatus());
   const [editing, setEditing] = useState(null);
@@ -29,60 +29,66 @@ export default function Accounts({ go }) {
     const result = params.get("ebay");
     if (!result) return;
     setNotice(result === "connected"
-      ? "eBay connected. Pick the start date and press “Get from eBay”."
+      ? "eBay connected. Check the start date, then tap “Get from eBay”."
       : `eBay: ${params.get("reason") || "could not connect."}`);
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.hash}`);
   }, []);
 
   return (
-    <>
-      <PageHeader eyebrow="HISAB" title="eBay accounts">
-        <button className="primary-btn small" onClick={() => setEditing("new")}><Plus size={16} /> Add account</button>
-      </PageHeader>
-      {notice && <div className="notice-banner" role="status">{notice}</div>}
+    <Page title="Accounts" subtitle="Your eBay accounts"
+      right={<BarButton icon={Plus} label="Add account" circle onClick={() => setEditing("new")} />}>
+      {notice && <Notice>{notice}</Notice>}
       <ErrorBanner error={list.error} onRetry={list.reload} />
       {list.loading && !list.data ? <Loading /> : list.data?.length ? (
-        <section className="card-grid">
-          {list.data.map(a => (
-            <article key={a.id} className="panel card">
-              <div className="card-head">
-                <div><h3>{a.name}</h3><p className="muted">{a.holder_name ? `Holder: ${a.holder_name}` : "No holder added"}</p></div>
-                <button className="icon-btn" onClick={() => setEditing(a)} aria-label={`Edit ${a.name}`}><Pencil size={15} /></button>
-              </div>
-              <dl className="mini-totals">
-                <div><dt>Earned</dt><dd className="pos">{inr(a.totals.earned_inr)}</dd></div>
-                <div><dt>Charges</dt><dd className="neg">{inr(a.totals.charges_inr)}</dd></div>
-                <div><dt>Received</dt><dd>{inr(a.totals.received_inr - a.totals.paid_inr)}</dd></div>
-                <div><dt>Profit</dt><dd className={a.totals.profit_inr < 0 ? "neg" : "pos"}>{inr(a.totals.profit_inr)}</dd></div>
-              </dl>
-              <p className="field-hint">
-                {a.totals.pending_inr > 0 ? <>Still to reach your bank: <b>{inr(a.totals.pending_inr)}</b></>
-                  : a.totals.pending_inr < 0 ? <>Received {inr(-a.totals.pending_inr)} more than earned</> : "All settled"}
-              </p>
-              <EbayBox account={a} configured={status.data?.configured} onChanged={list.reload} />
-              <div className="row-gap wrap">
-                <button className="primary-btn small" onClick={() => go("book")}>Money book</button>
-                {a.holder_phone && (
-                  <a className="wa-btn" href={whatsappLink(a.holder_phone, holderMessage(a))} target="_blank" rel="noreferrer">
-                    <MessageCircle size={15} /> Send hisab
-                  </a>
-                )}
-              </div>
-            </article>
-          ))}
-        </section>
-      ) : list.data ? <section className="panel"><Empty icon={Store} title="No eBay accounts yet" text="Add the eBay accounts you sell from." /></section> : null}
+        list.data.map(a => (
+          <AccountCard key={a.id} account={a} configured={status.data?.configured} go={go}
+            onEdit={() => setEditing(a)} onChanged={() => { list.reload(); onSynced?.(); }} />
+        ))
+      ) : list.data ? (
+        <Empty icon={Store} title="No accounts yet" text="Add the eBay accounts you sell from.">
+          <button className="btn small" onClick={() => setEditing("new")}>Add account</button>
+        </Empty>
+      ) : null}
 
       {editing && (
-        <AccountForm account={editing === "new" ? null : editing} onClose={() => setEditing(null)}
+        <AccountSheet account={editing === "new" ? null : editing} onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); list.reload(); }} />
       )}
+    </Page>
+  );
+}
+
+function AccountCard({ account: a, configured, go, onEdit, onChanged }) {
+  const t = a.totals;
+  return (
+    <>
+      <section className={`hero ${t.pending_inr <= 0 ? "green" : ""}`}>
+        <div className="hero-label">{a.name}</div>
+        <div className="hero-amount">{inr(Math.max(0, t.pending_inr))}</div>
+        <div className="hero-sub">{t.pending_inr > 0 ? "Still to reach your bank" : t.pending_inr < 0 ? `Received ${inr(-t.pending_inr)} more than earned` : "All settled"}</div>
+        <div className="hero-row">
+          <div><span>Earned</span><b>{inr(t.earned_inr)}</b></div>
+          <div><span>Charges</span><b>{inr(t.charges_inr)}</b></div>
+          <div><span>Profit</span><b>{inr(t.profit_inr)}</b></div>
+        </div>
+      </section>
+      <EbayGroup account={a} configured={configured} onChanged={onChanged} />
+      <Group>
+        <Row icon={BookOpen} color="indigo" title="Money book" onPress={() => go("book")} />
+        <Row icon={UserRound} color="gray" title="Holder" value={a.holder_name || "Not added"} onPress={onEdit} />
+        {a.holder_phone && (
+          <a className="row has-icon tap" href={whatsappLink(a.holder_phone, holderMessage(a))} target="_blank" rel="noreferrer">
+            <span className="row-icon ic-green"><MessageCircle /></span>
+            <span className="row-main"><span className="row-title">Send hisab on WhatsApp</span></span>
+          </a>
+        )}
+      </Group>
     </>
   );
 }
 
 // Connect to eBay, choose the first day, and get earnings, charges and payouts.
-function EbayBox({ account, configured, onChanged }) {
+function EbayGroup({ account, configured, onChanged }) {
   const [from, setFrom] = useState(account.ebay_sync_from || account.suggest_from || "");
   const [result, setResult] = useState(null);
   const job = useSubmit();
@@ -103,48 +109,42 @@ function EbayBox({ account, configured, onChanged }) {
     if (await job.run(() => api.ebayDisconnect(account.id).then(() => true))) onChanged();
   }
 
-  if (configured === false && !account.ebay_connected) return null;
   if (!account.ebay_connected) {
     return (
-      <div className="ebay-box">
-        <p className="field-hint">Connect eBay to get earnings, fees and payouts by itself.</p>
-        <button className="ghost-btn small" onClick={connect} disabled={job.busy}><Link2 size={14} /> Connect eBay</button>
-        <ErrorBanner error={job.error} />
-      </div>
+      <Group header="eBay" footer={configured === false
+        ? "eBay keys aren't set up on the server yet."
+        : "Connect to get earnings, fees, refunds and payouts from eBay by itself."}>
+        <Row icon={Link2} color="blue" title="Connect eBay" onPress={configured === false || job.busy ? undefined : connect} />
+        {job.error && <div className="row"><span className="neg">{job.error}</span></div>}
+      </Group>
     );
   }
+  const footer = result
+    ? `Done: ${result.added} new, ${result.updated} updated${result.removed ? `, ${result.removed} removed` : ""} lines${result.skipped ? ` · ${result.skipped} not in $ skipped` : ""}.`
+    : !account.ebay_sync_from
+      ? "Lines you typed yourself before this date stay as they are. Pick a day after them so nothing counts twice."
+      : "Hisab also gets new money by itself when you open it.";
   return (
-    <div className="ebay-box">
-      <p className="field-hint">
-        eBay: <b>{account.ebay_username || "connected"}</b>
-        {account.ebay_synced_at ? <> · last got {shortDate(account.ebay_synced_at.slice(0, 10))}</> : " · not got yet"}
-      </p>
-      <div className="row-gap wrap">
-        <label className="ebay-from">From
-          <input type="date" value={from} max={new Date().toISOString().slice(0, 10)} onChange={e => setFrom(e.target.value)} />
-        </label>
-        <button className="primary-btn small" onClick={sync} disabled={job.busy || !from}>
-          <RefreshCw size={14} className={job.busy ? "spin" : ""} /> {job.busy ? "Getting…" : "Get from eBay"}
-        </button>
-        <button className="ghost-btn small" onClick={disconnect} disabled={job.busy}>Disconnect</button>
-      </div>
-      {!account.ebay_sync_from && <p className="field-hint">Lines you typed yourself for days before this date stay as they are. Pick a day after them so nothing counts twice.</p>}
-      {result && (
-        <p className="field-hint">
-          Done: {result.added} new, {result.updated} updated{result.removed ? `, ${result.removed} removed` : ""} lines
-          {result.skipped ? ` · ${result.skipped} not in $ skipped` : ""}.
-        </p>
-      )}
-      <ErrorBanner error={job.error} />
-    </div>
+    <Group header="eBay" footer={footer}>
+      <Row icon={Store} color="blue" title={account.ebay_username || "Connected"}
+        sub={account.ebay_synced_at ? `Last got ${shortDate(account.ebay_synced_at)}` : "Not got yet"} />
+      <FormRow label={<span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}><span className="row-icon ic-orange"><CalendarDays /></span>Start from</span>}>
+        <input type="date" value={from} max={new Date().toISOString().slice(0, 10)} onChange={e => setFrom(e.target.value)} />
+      </FormRow>
+      <button type="button" className="row action" onClick={sync} disabled={job.busy || !from}>
+        <RefreshCw size={18} className={job.busy ? "spin" : ""} /> {job.busy ? "Getting…" : "Get from eBay"}
+      </button>
+      <button type="button" className="row action danger" onClick={disconnect} disabled={job.busy}><Unlink size={18} /> Disconnect</button>
+      {job.error && <div className="row"><span className="neg">{job.error}</span></div>}
+    </Group>
   );
 }
 
-function AccountForm({ account, onClose, onSaved }) {
+function AccountSheet({ account, onClose, onSaved }) {
   const { values, set } = useForm({ name: account?.name || "", holder_name: account?.holder_name || "", holder_phone: account?.holder_phone || "" });
   const save = useSubmit();
   async function submit(event) {
-    event.preventDefault();
+    event?.preventDefault();
     const result = await save.run(() => (account ? api.updateAccount(account.id, values) : api.createAccount(values)));
     if (result) onSaved();
   }
@@ -154,20 +154,23 @@ function AccountForm({ account, onClose, onSaved }) {
     if (ok) onSaved();
   }
   return (
-    <Modal title={account ? "Edit eBay account" : "Add eBay account"} onClose={onClose}>
-      <form onSubmit={submit} className="form">
-        <Field label="Account name *"><input value={values.name} onChange={set("name")} required autoFocus /></Field>
-        <div className="grid-2">
-          <Field label="Holder name"><input value={values.holder_name} onChange={set("holder_name")} /></Field>
-          <Field label="Holder WhatsApp"><input value={values.holder_phone} onChange={set("holder_phone")} inputMode="tel" /></Field>
-        </div>
+    <Sheet title={account ? "Edit account" : "New account"} onClose={onClose}
+      action={<button type="submit" form="account-form" className="bar-btn strong" disabled={save.busy}>{account ? "Save" : "Add"}</button>}>
+      <form id="account-form" onSubmit={submit}>
+        <Group>
+          <FormRow label="Name"><input value={values.name} onChange={set("name")} required autoFocus placeholder="eBay account" /></FormRow>
+        </Group>
+        <Group header="Account holder" footer="Add a WhatsApp number to send them the hisab in one tap.">
+          <FormRow label="Name"><input value={values.holder_name} onChange={set("holder_name")} placeholder="Optional" /></FormRow>
+          <FormRow label="WhatsApp"><input value={values.holder_phone} onChange={set("holder_phone")} inputMode="tel" placeholder="Optional" /></FormRow>
+        </Group>
         <ErrorBanner error={save.error} />
-        <div className="form-actions">
-          {account && <button type="button" className="ghost-btn danger" onClick={remove} disabled={save.busy}><Trash2 size={14} /> Delete</button>}
-          <button type="button" className="ghost-btn" onClick={onClose}>Cancel</button>
-          <button className="primary-btn small" disabled={save.busy}>Save</button>
-        </div>
+        {account && (
+          <Group>
+            <button type="button" className="row action danger" onClick={remove} disabled={save.busy}>Delete account</button>
+          </Group>
+        )}
       </form>
-    </Modal>
+    </Sheet>
   );
 }

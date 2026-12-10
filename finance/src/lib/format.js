@@ -34,17 +34,17 @@ export function whatsappLink(phone, text) {
 // ---- Money book ----------------------------------------------------------------
 // sign: +1 adds to profit, -1 takes off, 0 = money moving to/from your bank (not profit).
 export const KINDS = [
-  { key: "earned", label: "Earned", plural: "Earned", sign: 1, tone: "pos",
+  { key: "earned", label: "Earned", plural: "Earned", sign: 1, tone: "pos", color: "green",
     hint: "Money you made", categories: ["eBay earnings", "eBay credit", "Other income"] },
-  { key: "charge", label: "Charge", plural: "Charges", sign: -1, tone: "neg",
+  { key: "charge", label: "Charge", plural: "Charges", sign: -1, tone: "neg", color: "red",
     hint: "Money taken off: fees, ads, refunds, bank cut",
     categories: ["eBay fees", "Ad fee", "Refund", "Shipping labels", "Other eBay fees", "Bank / Payoneer", "Other"] },
-  { key: "investment", label: "Investment", plural: "Investment", sign: -1, tone: "neg",
+  { key: "investment", label: "Investment", plural: "Investment", sign: -1, tone: "neg", color: "orange",
     hint: "Money you spent: making, packing, stock",
     categories: ["Making", "Shipping", "Packing", "Stock", "Tools", "Other"] },
-  { key: "received", label: "Received", plural: "Received", sign: 0, tone: "in",
+  { key: "received", label: "Received", plural: "Received", sign: 0, tone: "in", color: "blue",
     hint: "Payout that reached your bank", categories: ["Payout to bank"] },
-  { key: "paid", label: "Paid", plural: "Paid", sign: 0, tone: "out",
+  { key: "paid", label: "Paid", plural: "Paid", sign: 0, tone: "out", color: "indigo",
     hint: "Money you paid to the account holder", categories: ["Paid to holder"] }
 ];
 export const kindInfo = key => KINDS.find(k => k.key === key) || KINDS[0];
@@ -54,3 +54,20 @@ export function signedInr(entry) {
   const sign = kindInfo(entry.kind).sign;
   return `${sign > 0 ? "+" : sign < 0 ? "−" : ""}${inr(entry.amount_inr)}`;
 }
+
+// "Mon, 2 Dec" style heading for a day in the book.
+export function dayHeading(value) {
+  const date = new Date(`${value}T12:00:00`);
+  const t = today();
+  const y = new Date(Date.now() - 864e5).toLocaleDateString("en-CA");
+  if (value === t) return "Today";
+  if (value === y) return "Yesterday";
+  return date.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: value.slice(0, 4) === t.slice(0, 4) ? undefined : "numeric" });
+}
+
+// "38%" with no decimals above 10, one decimal below.
+export const pct = (part, whole) => {
+  if (!whole) return "—";
+  const v = (part / whole) * 100;
+  return `${v >= 10 ? Math.round(v) : v.toFixed(1)}%`;
+};

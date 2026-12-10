@@ -1,5 +1,6 @@
+// iOS-style building blocks: page with large title, grouped lists, rows, sheets, controls.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { X, Loader2, Inbox } from "lucide-react";
+import { AlertCircle, ChevronRight, Inbox, Info, Loader2 } from "lucide-react";
 import { errorMessage } from "../lib/api";
 
 // Load data from an async function; reload() re-runs it.
@@ -25,61 +26,149 @@ export function useLoad(loader, deps = []) {
   return { data, loading, error, reload, setData };
 }
 
-export function PageHeader({ eyebrow, title, children }) {
+// A screen: sticky nav bar (small title appears once the large title scrolls away) + large title.
+export function Page({ title, subtitle, left, right, children }) {
+  const sentinel = useRef(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || !("IntersectionObserver" in window)) return undefined;
+    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting), { rootMargin: "-44px 0px 0px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
-    <header className="topbar">
-      <div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1></div>
-      <div className="topbar-actions">{children}</div>
-    </header>
+    <>
+      <header className={`navbar ${stuck ? "stuck" : ""}`}>
+        <div className="navbar-inner">
+          <div className="navbar-left">{left}</div>
+          <div className="navbar-title" aria-hidden={!stuck}>{title}</div>
+          <div className="navbar-right">{right}</div>
+        </div>
+      </header>
+      <div className="large-title">
+        <h1>{title}</h1>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
+      <div ref={sentinel} aria-hidden="true" />
+      <div className="page">{children}</div>
+    </>
   );
 }
 
-// Open modals, top-most last; Escape closes only the top one.
-const modalStack = [];
+export function BarButton({ icon: Icon, label, onClick, circle, disabled, spin, children, className = "" }) {
+  return (
+    <button type="button" className={`bar-btn ${circle ? "circle" : ""} ${className}`} onClick={onClick}
+      disabled={disabled} aria-label={label} title={label}>
+      {Icon && <Icon className={spin ? "spin" : ""} />}{children}
+    </button>
+  );
+}
 
-export function Modal({ title, onClose, children, wide }) {
+export function Group({ header, action, footer, big, children }) {
+  return (
+    <section className="group">
+      {(header || action) && <h2 className={`group-head ${big ? "big" : ""}`}><span>{header}</span>{action}</h2>}
+      <div className="list">{children}</div>
+      {footer && <p className="group-foot">{footer}</p>}
+    </section>
+  );
+}
+
+// One list row. Pass onPress to make it tappable (shows a chevron unless chevron={false}).
+export function Row({ icon: Icon, color = "blue", title, sub, value, valueSub, tone, onPress, chevron, children, className = "", wrap }) {
+  const tappable = Boolean(onPress);
+  const inner = (
+    <>
+      {Icon && <span className={`row-icon ic-${color}`}><Icon /></span>}
+      <span className="row-main">
+        <span className={`row-title ${wrap ? "wrap" : ""}`}>{title}</span>
+        {sub && <span className={`row-sub ${wrap ? "wrap" : ""}`}>{sub}</span>}
+      </span>
+      {(value != null || valueSub) && (
+        <span className="row-value">
+          {value != null && <b className={tone || ""}>{value}</b>}
+          {valueSub && <small>{valueSub}</small>}
+        </span>
+      )}
+      {children}
+      {tappable && chevron !== false && <ChevronRight className="chev" aria-hidden="true" />}
+    </>
+  );
+  const cls = `row ${Icon ? "has-icon" : ""} ${tappable ? "tap" : ""} ${className}`;
+  return tappable
+    ? <button type="button" className={cls} onClick={onPress}>{inner}</button>
+    : <div className={cls}>{inner}</div>;
+}
+
+// iOS segmented control.
+export function Segmented({ options, value, onChange, scroll, className = "", label }) {
+  return (
+    <div className={`segmented ${scroll ? "scroll" : ""} ${className}`} role="radiogroup" aria-label={label}>
+      {options.map(o => (
+        <button key={o.value} type="button" role="radio" aria-checked={value === o.value}
+          className={`${value === o.value ? "on" : ""} ${o.className || ""}`} onClick={() => onChange(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Tile({ label, value, sub, icon: Icon, color = "blue", tone }) {
+  return (
+    <article className="tile">
+      <div className="tile-head">{Icon && <span className={`dot ic-${color}`}><Icon /></span>}{label}</div>
+      <div className={`tile-value ${tone || ""}`}>{value}</div>
+      {sub && <div className="tile-sub">{sub}</div>}
+    </article>
+  );
+}
+
+// Bottom sheet on phones, centred card on wide screens. Escape closes the top-most one.
+const sheetStack = [];
+export function Sheet({ title, onClose, action, children }) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-
   useEffect(() => {
     const entry = {};
-    modalStack.push(entry);
-    document.body.style.overflow = "hidden"; // stop the page scrolling behind the sheet
+    sheetStack.push(entry);
+    document.body.style.overflow = "hidden";
     const onKey = e => {
-      if (e.key === "Escape" && modalStack[modalStack.length - 1] === entry) closeRef.current();
+      if (e.key === "Escape" && sheetStack[sheetStack.length - 1] === entry) closeRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      modalStack.splice(modalStack.indexOf(entry), 1);
-      if (!modalStack.length) document.body.style.overflow = "";
+      sheetStack.splice(sheetStack.indexOf(entry), 1);
+      if (!sheetStack.length) document.body.style.overflow = "";
     };
   }, []);
-
   return (
-    <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <section className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
-        <header className="modal-head">
+    <div className="sheet-backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <section className="sheet" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="sheet-grabber" aria-hidden="true" />
+        <header className="sheet-head">
+          <div><button type="button" className="bar-btn" onClick={onClose}>Cancel</button></div>
           <h3>{title}</h3>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <div style={{ display: "flex", justifyContent: "flex-end" }}>{action}</div>
         </header>
-        <div className="modal-body">{children}</div>
+        <div className="sheet-body">{children}</div>
       </section>
     </div>
   );
 }
 
-export function Field({ label, hint, children, span }) {
+// A form row inside a Group: label on the left, input on the right.
+export function FormRow({ label, children, stack }) {
   return (
-    <label className={`field ${span ? `span-${span}` : ""}`}>
-      <span className="field-label">{label}</span>
+    <label className={`frow ${stack ? "stack" : ""}`}>
+      <span>{label}</span>
       {children}
-      {hint && <span className="field-hint">{hint}</span>}
     </label>
   );
 }
 
-// On/off switch.
 export function Switch({ checked, onChange, disabled, label }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label}
@@ -91,8 +180,8 @@ export function Switch({ checked, onChange, disabled, label }) {
 
 export function Empty({ icon: Icon = Inbox, title, text, children }) {
   return (
-    <div className="empty-state">
-      <div className="empty-icon"><Icon size={22} /></div>
+    <div className="empty">
+      <div className="empty-ic"><Icon size={26} /></div>
       <strong>{title}</strong>
       {text && <span>{text}</span>}
       {children}
@@ -100,42 +189,23 @@ export function Empty({ icon: Icon = Inbox, title, text, children }) {
   );
 }
 
-export function Loading({ text = "Loading..." }) {
-  return <div className="empty-state"><Loader2 size={20} className="spin" /><span>{text}</span></div>;
+export function Loading({ text = "Loading…" }) {
+  return <div className="loading"><Loader2 size={24} className="spin" /><span>{text}</span></div>;
 }
 
 export function ErrorBanner({ error, onRetry }) {
   if (!error) return null;
   return (
-    <div className="error-banner">
-      {error}
-      {onRetry && <button className="link-btn" onClick={onRetry}>Try again</button>}
+    <div className="banner error" role="alert">
+      <AlertCircle /><span>{error}</span>
+      {onRetry && <button className="link" onClick={onRetry}>Try again</button>}
     </div>
   );
 }
 
-export function Stat({ label, value, detail, tone = "blue", icon: Icon }) {
-  return (
-    <article className="stat-card">
-      {Icon && <div className={`stat-icon ${tone}`}><Icon size={19} /></div>}
-      <p className="stat-title">{label}</p>
-      <div className="stat-value">{value}</div>
-      {detail && <p className="stat-detail">{detail}</p>}
-    </article>
-  );
-}
-
-// Props that make a non-button element (e.g. a card) clickable and keyboard-accessible.
-export function pressable(onPress, label) {
-  return {
-    role: "button",
-    tabIndex: 0,
-    "aria-label": label,
-    onClick: onPress,
-    onKeyDown: event => {
-      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onPress(); }
-    }
-  };
+export function Notice({ children, tone = "info", icon }) {
+  const Icon = icon || (tone === "info" ? Info : AlertCircle);
+  return <div className={`banner ${tone}`} role="status"><Icon /><span>{children}</span></div>;
 }
 
 // Form state helper: values + set(name)(event|value).

@@ -44,7 +44,8 @@ export const api = {
   ebayConnect: id => post(`/accounts/${id}/ebay/connect`),
   ebayDisconnect: id => post(`/accounts/${id}/ebay/disconnect`),
   ebaySync: (id, from) => post(`/accounts/${id}/ebay/sync`, from ? { from } : {}),
-  ebaySyncAll: () => post("/ebay/sync"),
+  ebaySyncAll: stale => post("/ebay/sync", stale ? { stale: true } : {}),
+  ebayLive: () => get("/ebay/live"),
 
   settings: () => get("/settings"),
   saveSettings: body => put("/settings", body)

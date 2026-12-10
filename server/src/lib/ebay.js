@@ -208,6 +208,11 @@ function getPayouts(token, fromIso, toIso, marketplaceId) {
   return getAllPages(url, token, marketplaceId, "payouts");
 }
 
+// Money sitting in the eBay account now: available, processing, on hold, total.
+function getFundsSummary(token, marketplaceId) {
+  return apiGet(`${config().hosts.apiz}/sell/finances/v1/seller_funds_summary`, token, marketplaceId);
+}
+
 // Public key used to verify account-deletion notification signatures.
 const publicKeys = new Map();
 async function notificationPublicKey(kid) {
@@ -225,5 +230,5 @@ async function notificationPublicKey(kid) {
 module.exports = {
   SCOPES, config, isConfigured, EbayError, encrypt, decrypt,
   consentUrl, exchangeCode, accessTokenFor, forgetAccessToken,
-  getUser, getOrdersSince, getOrderTransactions, getTransactions, getPayouts, notificationPublicKey
+  getUser, getOrdersSince, getOrderTransactions, getTransactions, getPayouts, getFundsSummary, notificationPublicKey
 };

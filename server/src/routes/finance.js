@@ -328,13 +328,19 @@ router.post("/accounts/:id/ebay/sync", ebayRoute(async (req, res) => {
 }));
 
 // Get money from eBay for every connected account that has a start date.
+// { stale: true } only does accounts not got in the last few hours (used when the app opens).
+const STALE_MS = 4 * 3600e3;
 router.post("/ebay/sync", ebayRoute(async (req, res) => {
   const { data, error } = await db.from(T.accounts).select("*").eq("user_id", req.user.id)
     .not("refresh_token_enc", "is", null).not("ebay_sync_from", "is", null);
   check(error);
+  const due = req.body?.stale
+    ? data.filter(a => !a.ebay_synced_at || Date.now() - new Date(a.ebay_synced_at).getTime() > STALE_MS)
+    : data;
+  if (!due.length) return res.json({ results: [] });
   const { usd_inr_rate } = await getSettings(req.user.id);
   const results = [];
-  for (const account of data) {
+  for (const account of due) {
     try {
       results.push({ account: account.name, ...(await syncFinAccount(req.user.id, account, usd_inr_rate)) });
     } catch (err) {
@@ -342,6 +348,55 @@ router.post("/ebay/sync", ebayRoute(async (req, res) => {
     }
   }
   res.json({ results });
+}));
+
+// Live from eBay, per connected account: money in eBay now and payouts on the way.
+// Read-only and not saved; cached for a few minutes so the dashboard stays quick.
+const liveCache = new Map();
+const LIVE_MS = 3 * 60e3;
+const amountOf = a => ({ value: round2(num(a?.value)), currency: a?.currency || "USD" });
+
+async function liveFor(account) {
+  const cached = liveCache.get(account.id);
+  if (cached && cached.at > Date.now() - LIVE_MS) return cached.data;
+  const token = await ebay.accessTokenFor(account);
+  const market = account.marketplace_id || "EBAY_US";
+  const since = new Date(Date.now() - 30 * 864e5).toISOString();
+  const [funds, payouts] = await Promise.all([
+    ebay.getFundsSummary(token, market),
+    ebay.getPayouts(token, since, new Date().toISOString(), market)
+  ]);
+  const payout = p => ({
+    id: p.payoutId, date: p.payoutDate || p.lastAttemptedPayoutDate || null, amount: amountOf(p.amount),
+    status: p.payoutStatus, memo: p.payoutMemo || p.payoutStatusDescription || null,
+    to: p.payoutInstrument?.nickname || p.payoutInstrument?.instrumentType || null
+  });
+  const data = {
+    funds: {
+      available: amountOf(funds.availableFunds), processing: amountOf(funds.processingFunds),
+      on_hold: amountOf(funds.fundsOnHold), total: amountOf(funds.totalFunds)
+    },
+    on_the_way: payouts.filter(p => p.payoutStatus === "INITIATED").map(payout),
+    failed: payouts.filter(p => /FAILED|REVERSED/.test(p.payoutStatus || "")).map(payout),
+    last_paid: payouts.filter(p => p.payoutStatus === "SUCCEEDED").map(payout)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0] || null
+  };
+  liveCache.set(account.id, { at: Date.now(), data });
+  return data;
+}
+
+router.get("/ebay/live", asyncRoute(async (req, res) => {
+  const { data, error } = await db.from(T.accounts).select("*").eq("user_id", req.user.id)
+    .not("refresh_token_enc", "is", null).order("name");
+  check(error);
+  const accounts = await Promise.all(data.map(async a => {
+    try {
+      return { id: a.id, name: a.name, ...(await liveFor(a)) };
+    } catch (err) {
+      return { id: a.id, name: a.name, error: err instanceof ebay.EbayError ? err.message : "Could not reach eBay." };
+    }
+  }));
+  res.json({ configured: ebay.isConfigured(), accounts });
 }));
 
 // ---- Dashboard: one month + all-time pending ----------------------------------------------
