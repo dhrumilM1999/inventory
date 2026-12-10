@@ -22,7 +22,7 @@ const PAGES = [
   { key: "settings", label: "Settings", short: "Settings", icon: SettingsIcon, component: Settings }
 ];
 
-const BASE_TITLE = "Stockwise – eBay Order, Manufacturing & Khata Tracker";
+const BASE_TITLE = "OrderDekho – eBay Order, Manufacturing & Khata Tracker";
 
 const FEATURES = [
   "Status of every order — from manufacturer to customer delivery",
@@ -126,7 +126,7 @@ function Shell({ session, onLogout }) {
   useEffect(() => { api.settings().then(setSettings).catch(() => {}); }, []);
   const pages = PAGES.filter(p => !p.feature || settings?.features?.[p.feature]);
   const current = pages.find(p => p.key === page) || (settings ? PAGES[0] : PAGES.find(p => p.key === page));
-  useEffect(() => { document.title = `${current.label} · Stockwise`; }, [current]);
+  useEffect(() => { document.title = `${current.label} · OrderDekho`; }, [current]);
 
   const go = key => { window.location.hash = key; };
   const Current = current.component;

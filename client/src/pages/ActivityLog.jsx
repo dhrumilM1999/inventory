@@ -71,7 +71,7 @@ export default function SharedActivityLog({ token }) {
   }
 
   useEffect(() => {
-    document.title = "Activity log · Stockwise";
+    document.title = "Activity log · OrderDekho";
     // Keep this private page out of search engines.
     const meta = document.createElement("meta");
     meta.name = "robots";
@@ -99,7 +99,7 @@ export default function SharedActivityLog({ token }) {
   return (
     <div className="log-page">
       <header className="log-head">
-        <div className="logo"><LogoMark size={32} /><span className="logo-word">Stockwise</span></div>
+        <div className="logo"><LogoMark size={32} /><span className="logo-word">Order<b>Dekho</b></span></div>
         <span className="subtle-tag">PRIVATE LINK</span>
       </header>
 

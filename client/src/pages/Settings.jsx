@@ -143,7 +143,7 @@ export default function Settings({ onSettings }) {
 
       <section className="panel narrow">
         <h3>Privacy & data</h3>
-        <p className="muted">How Stockwise stores your data and data received from eBay, and how it is deleted.</p>
+        <p className="muted">How OrderDekho stores your data and data received from eBay, and how it is deleted.</p>
         <a className="ghost-btn" href="/privacy.html" target="_blank" rel="noopener">
           <ShieldCheck size={16} /> Privacy policy <ExternalLink size={14} />
         </a>

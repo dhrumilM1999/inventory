@@ -73,7 +73,7 @@ function TeamHome({ data, onChange }) {
     const result = await action.run(fn);
     if (result) onChange(result);
   };
-  const inviteText = `Join my team "${team.name}" on Stockwise: ${window.location.origin}/#team\nInvite code: ${team.invite_code}\n\nYou only see orders (product, status, account, khata). Money stays private.`;
+  const inviteText = `Join my team "${team.name}" on OrderDekho: ${window.location.origin}/#team\nInvite code: ${team.invite_code}\n\nYou only see orders (product, status, account, khata). Money stays private.`;
 
   async function copy() {
     try { await navigator.clipboard.writeText(team.invite_code); setCopied(true); } catch { /* ignore */ }
