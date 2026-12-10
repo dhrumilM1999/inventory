@@ -250,9 +250,15 @@ router.put("/accounts/:id", asyncRoute(async (req, res) => {
   res.json(publicAccount(data));
 }));
 
-// Its entries stay in the book without an account.
+// Deletes the account and all its money lines (its eBay link goes with it).
 router.delete("/accounts/:id", asyncRoute(async (req, res) => {
-  const { error } = await db.from(T.accounts).delete().eq("id", req.params.id).eq("user_id", req.user.id);
+  const { data: account, error: findError } = await db.from(T.accounts).select("id")
+    .eq("id", req.params.id).eq("user_id", req.user.id).maybeSingle();
+  check(findError);
+  if (!account) throw new HttpError(404, "Account not found.");
+  const { error: linesError } = await db.from(T.entries).delete().eq("account_id", account.id).eq("user_id", req.user.id);
+  check(linesError);
+  const { error } = await db.from(T.accounts).delete().eq("id", account.id).eq("user_id", req.user.id);
   check(error);
   res.status(204).end();
 }));
