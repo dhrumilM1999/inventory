@@ -330,3 +330,31 @@ button:disabled{opacity:1}
   .table th{padding:12px 24px}
   .table td{padding:16px 24px}
 }
+
+/* ---------- Typeface: Geist ---------- */
+:root{
+  --font:'Geist','Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-display:var(--font);
+  --font-mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-feature-settings:normal;
+}
+body,button,input,select,textarea{font-family:var(--font)}
+.stat-value,.big-number,.pipe strong,.logo-word,h1{letter-spacing:-.03em}
+
+/* ---------- Money: $ first, ₹ small underneath ---------- */
+.money{display:inline-flex;flex-direction:column;align-items:inherit;line-height:1.2;font-variant-numeric:tabular-nums}
+.money-usd{font-weight:inherit;color:inherit}
+.money-inr{font-size:.68em;font-weight:500;color:var(--text-quaternary);letter-spacing:0;margin-top:2px;min-width:max-content}
+.money.inline{flex-direction:row;align-items:baseline;gap:6px}
+.money.inline .money-inr{margin-top:0;font-size:.85em}
+.num .money,.ledger-list b .money{align-items:flex-end}
+.stat-value .money-inr{font-size:14px;margin-top:4px}
+.big-number .money-inr{font-size:14px;margin-top:2px}
+.big-number{align-items:flex-start}
+.big-number svg{margin-top:9px}
+.mini-totals dd .money-inr{font-size:12px}
+.money-preview strong .money-inr{font-size:12px}
+.due .money-inr,.pos .money-inr{color:var(--text-quaternary)}
+.money-usd{white-space:nowrap}
+.stat-card{container-type:inline-size}
+.stat-value{font-size:clamp(18px,15cqi,30px);line-height:1.25;overflow-wrap:normal}

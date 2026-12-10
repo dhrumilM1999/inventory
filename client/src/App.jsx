@@ -12,6 +12,7 @@ import Settings from "./pages/Settings";
 import Team from "./pages/Team";
 import SharedActivityLog from "./pages/ActivityLog";
 import { api } from "./lib/api";
+import { setRate } from "./lib/format";
 
 const PAGES = [
   { key: "dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, component: Dashboard },
@@ -123,7 +124,9 @@ function Shell({ session, onLogout }) {
 
   // Settings decide which optional pages show; Settings page passes changes back.
   const [settings, setSettings] = useState(null);
-  useEffect(() => { api.settings().then(setSettings).catch(() => {}); }, []);
+  useEffect(() => {
+    api.settings().then(s => { setSettings(s); setRate(s.market_rate, s.market_rate_live); }).catch(() => {});
+  }, []);
   const pages = PAGES.filter(p => !p.feature || settings?.features?.[p.feature]);
   const current = pages.find(p => p.key === page) || (settings ? PAGES[0] : PAGES.find(p => p.key === page));
   useEffect(() => { document.title = `${current.label} · OrderDekho`; }, [current]);

@@ -4,6 +4,18 @@ const inrFormat = new Intl.NumberFormat("en-IN", { style: "currency", currency: 
 export const usd = value => usdFormat.format(Number(value || 0));
 export const inr = value => inrFormat.format(Math.round(Number(value || 0)));
 
+// $→₹ rate used to show ₹ amounts in $. Set once settings load; components subscribe.
+let usdRate = { rate: 85, live: false };
+const rateListeners = new Set();
+export const getRate = () => usdRate;
+export function setRate(rate, live) {
+  if (!(Number(rate) > 0)) return;
+  usdRate = { rate: Number(rate), live: Boolean(live) };
+  rateListeners.forEach(fn => fn());
+}
+export function subscribeRate(fn) { rateListeners.add(fn); return () => rateListeners.delete(fn); }
+export const inrToUsd = value => usd(Number(value || 0) / usdRate.rate);
+
 export function shortDate(value) {
   if (!value) return "";
   const date = typeof value === "string" && value.length === 10 ? new Date(`${value}T12:00:00`) : new Date(value);

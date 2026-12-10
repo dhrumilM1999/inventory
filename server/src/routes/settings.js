@@ -124,8 +124,11 @@ router.put("/", asyncRoute(async (req, res) => {
   res.json(await getSettings(req.user.id));
 }));
 
+// market_rate: today's $→₹ rate for showing ₹ amounts in $ (saved rate if the source is down).
 router.get("/", asyncRoute(async (req, res) => {
-  res.json(await getSettings(req.user.id));
+  const settings = await getSettings(req.user.id);
+  const market = await marketRate().catch(() => null);
+  res.json({ ...settings, market_rate: market || settings.usd_inr_rate, market_rate_live: Boolean(market) });
 }));
 
 module.exports = { router, getSettings, FEATURES, marketRate, applyCut };

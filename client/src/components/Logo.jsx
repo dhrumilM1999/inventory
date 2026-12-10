@@ -46,14 +46,14 @@ export function PipelineArt() {
       <rect x="100" y="44" width="124" height="9" rx="4.5" fill="#181D27" />
       <rect x="100" y="61" width="86" height="7" rx="3.5" fill="#D4D4D4" />
       <rect x="236" y="42" width="72" height="22" rx="11" fill="#F9F5FF" />
-      <text x="272" y="57" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="11" fontWeight="500" fill="#6941C6">Shipped</text>
-      <text x="100" y="98" fontFamily="Inter, sans-serif" fontSize="13" fontWeight="500" fill="#067647">Profit ₹20,000</text>
+      <text x="272" y="57" textAnchor="middle" fontFamily="Geist, Inter, sans-serif" fontSize="11" fontWeight="500" fill="#6941C6">Shipped</text>
+      <text x="100" y="98" fontFamily="Geist, Inter, sans-serif" fontSize="13" fontWeight="500" fill="#067647">Profit ₹20,000</text>
       {/* Khata card */}
       <rect x="340.5" y="22.5" width="176" height="92" rx="12" fill="#fff" stroke="#E9EAEB" />
-      <text x="358" y="46" fontFamily="Inter, sans-serif" fontSize="11" fontWeight="500" fill="#535862">Khata balance</text>
-      <text x="358" y="76" fontFamily="Inter, sans-serif" fontSize="24" fontWeight="600" fill="#181D27" letterSpacing="-0.5">₹23,000</text>
+      <text x="358" y="46" fontFamily="Geist, Inter, sans-serif" fontSize="11" fontWeight="500" fill="#535862">Khata balance</text>
+      <text x="358" y="76" fontFamily="Geist, Inter, sans-serif" fontSize="24" fontWeight="600" fill="#181D27" letterSpacing="-0.5">₹23,000</text>
       <rect x="358" y="88" width="78" height="16" rx="8" fill="#ECFDF3" />
-      <text x="397" y="99.5" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="9" fontWeight="500" fill="#067647">WhatsApp</text>
+      <text x="397" y="99.5" textAnchor="middle" fontFamily="Geist, Inter, sans-serif" fontSize="9" fontWeight="500" fill="#067647">WhatsApp</text>
       {/* Pipeline */}
       {steps.map((label, i) => {
         const x = 58 + i * 106;
@@ -67,7 +67,7 @@ export function PipelineArt() {
             {done
               ? <path d={`m${x - 5} 170 3.5 3.5 7-8`} fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
               : <circle cx={x} cy="170" r="4" fill="#A3A3A3" />}
-            <text x={x} y="206" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="12" fontWeight="500" fill={done ? "#181D27" : "#535862"}>{label}</text>
+            <text x={x} y="206" textAnchor="middle" fontFamily="Geist, Inter, sans-serif" fontSize="12" fontWeight="500" fill={done ? "#181D27" : "#535862"}>{label}</text>
           </g>
         );
       })}

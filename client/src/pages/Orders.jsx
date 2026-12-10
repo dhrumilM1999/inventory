@@ -5,7 +5,7 @@ import {
   inr, shortDate, today, STATUSES, nextStatus, lateInfo, SPEC_FIELDS, manufacturerMessage, whatsappLink
 } from "../lib/format";
 import {
-  PageHeader, Modal, Field, StatusBadge, LateTag, Empty, Loading, ErrorBanner, useLoad, useForm, useSubmit
+  Money, PageHeader, Modal, Field, StatusBadge, LateTag, Empty, Loading, ErrorBanner, useLoad, useForm, useSubmit
 } from "../components/ui";
 import { OrderPhotos, usePhotos, sharePhotos } from "../components/Photos";
 
@@ -103,7 +103,7 @@ export default function Orders({ go }) {
                         .filter(Boolean).join(" · ")}
                     </span>
                     {Number(order.making_inr) > 0 && (
-                      <span className="oc-money"><span>Making <b>{inr(order.making_inr)}</b></span></span>
+                      <span className="oc-money"><span>Making <b><Money inr={order.making_inr} inline /></b></span></span>
                     )}
                   </button>
                 </li>
@@ -117,7 +117,7 @@ export default function Orders({ go }) {
                 <thead>
                   <tr>
                     <th>Date</th><th>Product</th><th>Account</th><th>Manufacturer</th>
-                    <th>Status</th><th className="num">Making (₹)</th>
+                    <th>Status</th><th className="num">Making</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -131,7 +131,7 @@ export default function Orders({ go }) {
                       <td>{order.ebay_accounts?.name}</td>
                       <td>{order.manufacturers?.name || <span className="faint">—</span>}</td>
                       <td><div className="status-cell"><StatusBadge status={order.status} /><LateTag info={lateOf(order)} /></div></td>
-                      <td className="num">{Number(order.making_inr) ? inr(order.making_inr) : <span className="faint">—</span>}</td>
+                      <td className="num">{Number(order.making_inr) ? <Money inr={order.making_inr} /> : <span className="faint">—</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -361,7 +361,7 @@ function OrderDetail({ order, settings, onClose, onEdit, onChanged, onDeleted })
         <section>
           <h4 className="form-section">Details</h4>
           <dl className="info-list">
-            <dt>Making charge</dt><dd>{Number(order.making_inr) ? inr(order.making_inr) : "Not entered"}</dd>
+            <dt>Making charge</dt><dd>{Number(order.making_inr) ? <Money inr={order.making_inr} inline /> : "Not entered"}</dd>
             <dt>Manufacturer</dt><dd>{order.manufacturers?.name || "Not assigned"}</dd>
             {features.late_alerts && order.ship_by_date && <><dt>Ship by</dt><dd>{shortDate(order.ship_by_date)}</dd></>}
             {features.jewelry && SPEC_FIELDS.filter(f => order[f.key]).map(f => (

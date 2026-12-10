@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import { inr, shortDate, thisMonth, monthLabel, shiftMonth, STATUSES, lateInfo } from "../lib/format";
-import { PageHeader, Stat, Loading, ErrorBanner, Empty, StatusBadge, LateTag, useLoad } from "../components/ui";
+import { Money, PageHeader, Stat, Loading, ErrorBanner, Empty, StatusBadge, LateTag, useLoad } from "../components/ui";
 
 export default function Dashboard({ go }) {
   const [month, setMonth] = useState(thisMonth());
@@ -56,7 +56,7 @@ export default function Dashboard({ go }) {
             <Stat label="Orders this month" value={t.orders} detail={t.cancelled ? `${t.cancelled} cancelled, not counted` : "Cancelled not counted"} icon={ClipboardList} tone="blue" />
             <Stat label="Delivered" value={t.delivered} detail={`of ${t.orders} this month`} icon={CheckCircle2} tone="green" />
             <Stat label="Not delivered yet" value={data.activeOrders} detail="All months" icon={PackageOpen} tone="amber" />
-            <Stat label="Making (₹)" value={inr(t.making_inr)} detail="This month's orders, for the khata" icon={Factory} tone="violet" />
+            <Stat label="Making" value={<Money inr={t.making_inr} />} detail="This month's orders, for the khata" icon={Factory} tone="violet" />
           </section>
 
           <section className="content-grid">
@@ -91,7 +91,7 @@ export default function Dashboard({ go }) {
                 <div><h3>Manufacturer dues</h3><p className="muted">Total balance still to pay</p></div>
                 <button className="link-btn" onClick={() => go("manufacturers")}>Khata →</button>
               </div>
-              <div className="big-number due"><Wallet size={20} /> {inr(data.manufacturerDue)}</div>
+              <div className="big-number due"><Wallet size={20} /> <Money inr={data.manufacturerDue} /></div>
 
               <div className="panel-heading spaced">
                 <div><h3>By eBay account</h3><p className="muted">{monthLabel(month)}</p></div>

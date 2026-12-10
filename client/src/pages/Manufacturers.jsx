@@ -3,7 +3,7 @@ import { Plus, Factory, Pencil, Trash2, MessageCircle, Wallet } from "lucide-rea
 import { api } from "../lib/api";
 import { inr, shortDate, today, PAYMENT_MODES, whatsappLink } from "../lib/format";
 import {
-  PageHeader, Modal, Field, Empty, Loading, ErrorBanner, StatusBadge, useLoad, useForm, useSubmit, pressable
+  Money, PageHeader, Modal, Field, Empty, Loading, ErrorBanner, StatusBadge, useLoad, useForm, useSubmit, pressable
 } from "../components/ui";
 
 const modeLabel = key => PAYMENT_MODES.find(m => m.key === key)?.label || key;
@@ -54,9 +54,9 @@ export default function Manufacturers() {
                   <span className="subtle-tag">{m.orders} {m.orders === 1 ? "order" : "orders"}</span>
                 </div>
                 <dl className="mini-totals">
-                  <div><dt>Total work</dt><dd>{inr(m.total_inr)}</dd></div>
-                  <div><dt>Paid</dt><dd>{inr(m.paid_inr)}</dd></div>
-                  <div><dt>Balance due</dt><dd className={m.due_inr > 0 ? "due" : "pos"}>{inr(m.due_inr)}</dd></div>
+                  <div><dt>Total work</dt><dd><Money inr={m.total_inr} /></dd></div>
+                  <div><dt>Paid</dt><dd><Money inr={m.paid_inr} /></dd></div>
+                  <div><dt>Balance due</dt><dd className={m.due_inr > 0 ? "due" : "pos"}><Money inr={m.due_inr} /></dd></div>
                 </dl>
               </article>
             ))}
@@ -141,9 +141,9 @@ function Ledger({ manufacturer, onClose, onEdit, onDeleted }) {
         <>
           <div className="money-preview">
             <div><span>Orders</span><strong>{data.totals.orders}</strong></div>
-            <div><span>Total work</span><strong>{inr(data.totals.total_inr)}</strong></div>
-            <div><span>Paid</span><strong>{inr(data.totals.paid_inr)}</strong></div>
-            <div className={data.totals.due_inr > 0 ? "due" : "pos"}><span>Balance due</span><strong>{inr(data.totals.due_inr)}</strong></div>
+            <div><span>Total work</span><strong><Money inr={data.totals.total_inr} /></strong></div>
+            <div><span>Paid</span><strong><Money inr={data.totals.paid_inr} /></strong></div>
+            <div className={data.totals.due_inr > 0 ? "due" : "pos"}><span>Balance due</span><strong><Money inr={data.totals.due_inr} /></strong></div>
           </div>
 
           <div className="row-gap wrap">
@@ -163,7 +163,7 @@ function Ledger({ manufacturer, onClose, onEdit, onDeleted }) {
                     <li key={o.id}>
                       <div><strong>{o.product_name}</strong><span>{shortDate(o.order_date)} · {o.ebay_accounts?.name}</span></div>
                       <StatusBadge status={o.status} />
-                      <b>{inr(o.making_inr)}</b>
+                      <b><Money inr={o.making_inr} /></b>
                     </li>
                   ))}
                 </ul>
@@ -175,7 +175,7 @@ function Ledger({ manufacturer, onClose, onEdit, onDeleted }) {
                 <ul className="ledger-list">
                   {data.payments.map(p => (
                     <li key={p.id}>
-                      <div><strong>{inr(p.amount_inr)}</strong><span>{shortDate(p.paid_on)} · {modeLabel(p.mode)}{p.note ? ` · ${p.note}` : ""}</span></div>
+                      <div><strong><Money inr={p.amount_inr} inline /></strong><span>{shortDate(p.paid_on)} · {modeLabel(p.mode)}{p.note ? ` · ${p.note}` : ""}</span></div>
                       <button className="icon-btn" onClick={() => removePayment(p)} aria-label="Delete payment"><Trash2 size={15} /></button>
                     </li>
                   ))}

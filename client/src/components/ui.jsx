@@ -1,7 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { X, Loader2, Inbox, AlertTriangle, Clock } from "lucide-react";
 import { errorMessage } from "../lib/api";
-import { statusInfo } from "../lib/format";
+import { statusInfo, usd, inr, getRate, subscribeRate } from "../lib/format";
+
+// Money: $ first, the ₹ amount in small text. Amounts are stored in ₹.
+export function Money({ inr: value, inline }) {
+  const { rate } = useSyncExternalStore(subscribeRate, getRate);
+  const n = Number(value || 0);
+  return (
+    <span className={`money${inline ? " inline" : ""}`}>
+      <span className="money-usd">{usd(n / rate)}</span>
+      <small className="money-inr">{inr(n)}</small>
+    </span>
+  );
+}
 
 // Load data from an async function; reload() re-runs it.
 export function useLoad(loader, deps = []) {
