@@ -118,17 +118,21 @@ function totalsOf(entries) {
   };
 }
 
-// ₹ per kind + category, biggest first.
+// ₹ (and $) per kind + category, biggest first.
 function byCategory(entries) {
   const map = new Map();
   for (const e of entries) {
     const key = `${e.kind}|${e.category}`;
-    const item = map.get(key) || { kind: e.kind, category: e.category, amount_inr: 0, count: 0 };
+    const item = map.get(key) || { kind: e.kind, category: e.category, amount_inr: 0, amount_usd: 0, all_usd: true, count: 0 };
     item.amount_inr += num(e.amount_inr);
+    if (e.currency === "USD") item.amount_usd += num(e.amount); else item.all_usd = false;
     item.count += 1;
     map.set(key, item);
   }
-  return [...map.values()].map(c => ({ ...c, amount_inr: round2(c.amount_inr) })).sort((a, b) => b.amount_inr - a.amount_inr);
+  // amount_usd is only meaningful when all_usd is true (every line in the group was in $).
+  return [...map.values()]
+    .map(c => ({ ...c, amount_inr: round2(c.amount_inr), amount_usd: round2(c.amount_usd) }))
+    .sort((a, b) => b.amount_inr - a.amount_inr);
 }
 
 async function allEntries(userId, { from, to, accountId } = {}) {

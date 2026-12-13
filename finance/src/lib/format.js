@@ -49,11 +49,24 @@ export const KINDS = [
 ];
 export const kindInfo = key => KINDS.find(k => k.key === key) || KINDS[0];
 
+const signOf = kind => { const s = kindInfo(kind).sign; return s > 0 ? "+" : s < 0 ? "−" : ""; };
+
 // "+₹1,200" / "−₹1,200" / "₹1,200" for a line.
 export function signedInr(entry) {
-  const sign = kindInfo(entry.kind).sign;
-  return `${sign > 0 ? "+" : sign < 0 ? "−" : ""}${inr(entry.amount_inr)}`;
+  return `${signOf(entry.kind)}${inr(entry.amount_inr)}`;
 }
+
+// Ad fees are shown in $ only (they're charged in $). Totals and profit still count them in ₹.
+export const isAdFee = category => /ad fee|promot/i.test(String(category || ""));
+export const showUsdOnly = entry => isAdFee(entry.category) && entry.currency === "USD";
+
+// What to show for one line: "−$4.20" for ad fees in $, otherwise ₹.
+export const lineMoney = entry =>
+  showUsdOnly(entry) ? `${signOf(entry.kind)}${usd(entry.amount)}` : signedInr(entry);
+
+// Same for a category total from the server (amount_usd counts only when every line was in $).
+export const categoryMoney = c =>
+  isAdFee(c.category) && c.all_usd ? `${signOf(c.kind)}${usd(c.amount_usd)}` : `${signOf(c.kind)}${inr(c.amount_inr)}`;
 
 // "Mon, 2 Dec" style heading for a day in the book.
 export function dayHeading(value) {

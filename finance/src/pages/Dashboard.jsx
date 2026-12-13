@@ -5,7 +5,7 @@ import {
   RefreshCw, Send, TrendingUp, Wallet
 } from "lucide-react";
 import { api } from "../lib/api";
-import { usd, inr, thisMonth, monthLabel, shiftMonth, kindInfo, shortDate, pct } from "../lib/format";
+import { usd, inr, thisMonth, monthLabel, shiftMonth, kindInfo, shortDate, pct, categoryMoney } from "../lib/format";
 import { lineIcon } from "../components/icons";
 import { Page, BarButton, Group, Row, Tile, Loading, ErrorBanner, Empty, Notice, useLoad } from "../components/ui";
 
@@ -115,7 +115,7 @@ export default function Dashboard({ go, syncTick }) {
               return (
                 <Row key={`${c.kind}|${c.category}`} icon={ic.icon} color={ic.color} title={c.category}
                   sub={`${info.label}${c.count > 1 ? ` · ${c.count} lines` : ""}`}
-                  value={`${info.sign > 0 ? "+" : info.sign < 0 ? "−" : ""}${inr(c.amount_inr)}`} tone={info.tone} />
+                  value={categoryMoney(c)} tone={info.tone} />
               );
             }) : <Empty icon={Clock} title="Nothing this month" text="Add lines in the money book, or get them from eBay." />}
           </Group>

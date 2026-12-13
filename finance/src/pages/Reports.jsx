@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { Banknote, Download, Hammer, Printer, ReceiptText, TrendingUp } from "lucide-react";
 import { api } from "../lib/api";
-import { inr, monthLabel, kindInfo, pct } from "../lib/format";
+import { inr, monthLabel, kindInfo, pct, categoryMoney } from "../lib/format";
 import { lineIcon } from "../components/icons";
 import { Page, Group, Row, Tile, Loading, ErrorBanner, Empty, useLoad } from "../components/ui";
 
@@ -148,7 +148,7 @@ export default function Reports() {
               return (
                 <Row key={`${c.kind}|${c.category}`} icon={ic.icon} color={ic.color} title={c.category}
                   sub={`${info.label} · ${c.count} line${c.count === 1 ? "" : "s"}${c.kind === "charge" ? ` · ${pct(c.amount_inr, t.earned_inr)} of earned` : ""}`}
-                  value={`${info.sign > 0 ? "+" : info.sign < 0 ? "−" : ""}${inr(c.amount_inr)}`} tone={info.tone} />
+                  value={categoryMoney(c)} tone={info.tone} />
               );
             })}
           </Group>
