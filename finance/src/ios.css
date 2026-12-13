@@ -200,6 +200,7 @@ a { color: var(--tint); text-decoration: none; }
 .hero-row div { display: flex; flex-direction: column; gap: 1px; }
 .hero-row span { font-size: 12px; opacity: .75; }
 .hero-row b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hero-row small { font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums; }
 
 /* ---------- Tiles (stat widgets) ---------- */
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 30px; }
@@ -350,3 +351,17 @@ a { color: var(--tint); text-decoration: none; }
   body { background: #fff; }
   .list, .tile, .card-pad { border: 1px solid #ddd; }
 }
+
+/* ---------- Account card ---------- */
+.acct { margin-bottom: 44px; }
+.acct + .acct { border-top: 0.5px solid var(--sep); padding-top: 28px; }
+.acct-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0 4px 12px; }
+.acct-title { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.acct-name { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: .2px; overflow-wrap: anywhere; }
+.acct-status { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--label-2); }
+.acct-status.on { color: var(--green); }
+.acct-edit { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 0; background: var(--card); color: var(--tint); font-size: 15px; }
+.acct-edit:active { opacity: .7; }
+.row.danger-row .row-title { color: var(--red); }
+button.row { width: 100%; text-align: left; font: inherit; border: 0; }
+.hero.gray { background: linear-gradient(135deg, #3a3a3c 0%, #636366 100%); box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }

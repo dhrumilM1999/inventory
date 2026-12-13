@@ -49,11 +49,38 @@ export const KINDS = [
 ];
 export const kindInfo = key => KINDS.find(k => k.key === key) || KINDS[0];
 
+const signOf = kind => { const s = kindInfo(kind).sign; return s > 0 ? "+" : s < 0 ? "−" : ""; };
+
 // "+₹1,200" / "−₹1,200" / "₹1,200" for a line.
 export function signedInr(entry) {
-  const sign = kindInfo(entry.kind).sign;
-  return `${sign > 0 ? "+" : sign < 0 ? "−" : ""}${inr(entry.amount_inr)}`;
+  return `${signOf(entry.kind)}${inr(entry.amount_inr)}`;
 }
+
+// Earned / charges totals: $ first, ₹ small under it. Falls back to ₹ when some lines were typed in ₹.
+// key: "earned" | "charges". Returns { main, sub }.
+export function totalMoney(t, key) {
+  if (t?.usd_full?.[key]) return { main: usd(t[`${key}_usd`]), sub: inr(t[`${key}_inr`]) };
+  return { main: inr(t?.[`${key}_inr`]), sub: null };
+}
+
+// Money that reached the bank: ₹ first, $ small under it (only when every payout was in $ and nothing was paid back).
+export function receivedMoney(t) {
+  const main = inr((t?.received_inr || 0) - (t?.paid_inr || 0));
+  const sub = t?.usd_full?.received && !t.paid_inr && t.received_usd ? usd(t.received_usd) : null;
+  return { main, sub };
+}
+
+// Ad fees are shown in $ only (they're charged in $). Totals and profit still count them in ₹.
+export const isAdFee = category => /ad fee|promot/i.test(String(category || ""));
+export const showUsdOnly = entry => isAdFee(entry.category) && entry.currency === "USD";
+
+// What to show for one line: "−$4.20" for ad fees in $, otherwise ₹.
+export const lineMoney = entry =>
+  showUsdOnly(entry) ? `${signOf(entry.kind)}${usd(entry.amount)}` : signedInr(entry);
+
+// Same for a category total from the server (amount_usd counts only when every line was in $).
+export const categoryMoney = c =>
+  isAdFee(c.category) && c.all_usd ? `${signOf(c.kind)}${usd(c.amount_usd)}` : `${signOf(c.kind)}${inr(c.amount_inr)}`;
 
 // "Mon, 2 Dec" style heading for a day in the book.
 export function dayHeading(value) {

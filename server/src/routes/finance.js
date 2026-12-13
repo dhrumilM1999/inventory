@@ -103,32 +103,40 @@ const KINDS = ["earned", "charge", "investment", "received", "paid"];
 //   pending = net - received + paid         (still to reach your bank)
 function totalsOf(entries) {
   const t = { earned: 0, charge: 0, investment: 0, received: 0, paid: 0 };
-  const usd = { earned: 0, charge: 0 };
+  const usd = { earned: 0, charge: 0, received: 0 };
+  // A $ total is only shown when every line of that kind was in $ (a ₹ line can't be turned back into $).
+  const allUsd = { earned: true, charge: true, received: true };
   for (const e of entries) {
     t[e.kind] += num(e.amount_inr);
-    if (e.currency === "USD" && e.kind in usd) usd[e.kind] += num(e.amount);
+    if (!(e.kind in usd)) continue;
+    if (e.currency === "USD") usd[e.kind] += num(e.amount); else allUsd[e.kind] = false;
   }
   for (const key of Object.keys(t)) t[key] = round2(t[key]);
   const net = round2(t.earned - t.charge);
   return {
     earned_inr: t.earned, charges_inr: t.charge, investment_inr: t.investment, received_inr: t.received, paid_inr: t.paid,
-    earned_usd: round2(usd.earned), charges_usd: round2(usd.charge),
+    earned_usd: round2(usd.earned), charges_usd: round2(usd.charge), received_usd: round2(usd.received),
+    usd_full: { earned: allUsd.earned, charges: allUsd.charge, received: allUsd.received },
     net_inr: net, profit_inr: round2(net - t.investment), pending_inr: round2(net - t.received + t.paid),
     entries: entries.length
   };
 }
 
-// ₹ per kind + category, biggest first.
+// ₹ (and $) per kind + category, biggest first.
 function byCategory(entries) {
   const map = new Map();
   for (const e of entries) {
     const key = `${e.kind}|${e.category}`;
-    const item = map.get(key) || { kind: e.kind, category: e.category, amount_inr: 0, count: 0 };
+    const item = map.get(key) || { kind: e.kind, category: e.category, amount_inr: 0, amount_usd: 0, all_usd: true, count: 0 };
     item.amount_inr += num(e.amount_inr);
+    if (e.currency === "USD") item.amount_usd += num(e.amount); else item.all_usd = false;
     item.count += 1;
     map.set(key, item);
   }
-  return [...map.values()].map(c => ({ ...c, amount_inr: round2(c.amount_inr) })).sort((a, b) => b.amount_inr - a.amount_inr);
+  // amount_usd is only meaningful when all_usd is true (every line in the group was in $).
+  return [...map.values()]
+    .map(c => ({ ...c, amount_inr: round2(c.amount_inr), amount_usd: round2(c.amount_usd) }))
+    .sort((a, b) => b.amount_inr - a.amount_inr);
 }
 
 async function allEntries(userId, { from, to, accountId } = {}) {
@@ -250,9 +258,15 @@ router.put("/accounts/:id", asyncRoute(async (req, res) => {
   res.json(publicAccount(data));
 }));
 
-// Its entries stay in the book without an account.
+// Deletes the account and all its money lines (its eBay link goes with it).
 router.delete("/accounts/:id", asyncRoute(async (req, res) => {
-  const { error } = await db.from(T.accounts).delete().eq("id", req.params.id).eq("user_id", req.user.id);
+  const { data: account, error: findError } = await db.from(T.accounts).select("id")
+    .eq("id", req.params.id).eq("user_id", req.user.id).maybeSingle();
+  check(findError);
+  if (!account) throw new HttpError(404, "Account not found.");
+  const { error: linesError } = await db.from(T.entries).delete().eq("account_id", account.id).eq("user_id", req.user.id);
+  check(linesError);
+  const { error } = await db.from(T.accounts).delete().eq("id", account.id).eq("user_id", req.user.id);
   check(error);
   res.status(204).end();
 }));

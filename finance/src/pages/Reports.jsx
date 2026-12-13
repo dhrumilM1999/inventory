@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { Banknote, Download, Hammer, Printer, ReceiptText, TrendingUp } from "lucide-react";
 import { api } from "../lib/api";
-import { inr, monthLabel, kindInfo, pct } from "../lib/format";
+import { inr, monthLabel, kindInfo, pct, categoryMoney, totalMoney, receivedMoney } from "../lib/format";
 import { lineIcon } from "../components/icons";
 import { Page, Group, Row, Tile, Loading, ErrorBanner, Empty, useLoad } from "../components/ui";
 
@@ -68,7 +68,7 @@ function ProfitChart({ months }) {
         <div className="chart-tip" style={{ left: `${Math.min(80, Math.max(20, ((left + hover * slot + slot / 2) / W) * 100))}%` }}>
           <strong>{monthLabel(months[hover].month)}</strong>
           <span>Profit <b>{inr(months[hover].profit_inr)}</b></span>
-          <span>Earned {inr(months[hover].earned_inr)} · charges {inr(months[hover].charges_inr)}</span>
+          <span>Earned {totalMoney(months[hover], "earned").main} · charges {totalMoney(months[hover], "charges").main}</span>
         </div>
       )}
     </div>
@@ -122,8 +122,8 @@ export default function Reports() {
       ) : (
         <>
           <section className="tiles four">
-            <Tile label="Earned" icon={Banknote} color="green" value={inr(t.earned_inr)} sub="All money made" />
-            <Tile label="Charges" icon={ReceiptText} color="red" value={inr(t.charges_inr)} sub={`${pct(t.charges_inr, t.earned_inr)} of earned`} />
+            <Tile label="Earned" icon={Banknote} color="green" value={totalMoney(t, "earned").main} sub={totalMoney(t, "earned").sub || "All money made"} />
+            <Tile label="Charges" icon={ReceiptText} color="red" value={totalMoney(t, "charges").main} sub={`${totalMoney(t, "charges").sub ? `${totalMoney(t, "charges").sub} · ` : ""}${pct(t.charges_inr, t.earned_inr)} of earned`} />
             <Tile label="Investment" icon={Hammer} color="orange" value={inr(t.investment_inr)} sub="Making, packing…" />
             <Tile label="Profit" icon={TrendingUp} color={t.profit_inr < 0 ? "red" : "green"} value={inr(t.profit_inr)}
               tone={t.profit_inr < 0 ? "neg" : ""} sub={bestMonth ? `Best: ${monthLabel(bestMonth.month)}` : ""} />
@@ -136,7 +136,7 @@ export default function Reports() {
           <Group header="Month by month">
             {data.months.filter(m => m.entries > 0).reverse().map(m => (
               <Row key={m.month} title={monthLabel(m.month)}
-                sub={`Earned ${inr(m.earned_inr)} · eBay took ${pct(m.charges_inr, m.earned_inr)} · received ${inr(m.received_inr - m.paid_inr)}`}
+                sub={`Earned ${totalMoney(m, "earned").main} · eBay took ${pct(m.charges_inr, m.earned_inr)} · received ${receivedMoney(m).main}`}
                 value={inr(m.profit_inr)} tone={m.profit_inr < 0 ? "neg" : "pos"} valueSub="profit" />
             ))}
           </Group>
@@ -148,7 +148,7 @@ export default function Reports() {
               return (
                 <Row key={`${c.kind}|${c.category}`} icon={ic.icon} color={ic.color} title={c.category}
                   sub={`${info.label} · ${c.count} line${c.count === 1 ? "" : "s"}${c.kind === "charge" ? ` · ${pct(c.amount_inr, t.earned_inr)} of earned` : ""}`}
-                  value={`${info.sign > 0 ? "+" : info.sign < 0 ? "−" : ""}${inr(c.amount_inr)}`} tone={info.tone} />
+                  value={categoryMoney(c)} tone={info.tone} />
               );
             })}
           </Group>
@@ -156,7 +156,7 @@ export default function Reports() {
           {data.accounts.length > 1 && (
             <Group header="By eBay account">
               {data.accounts.map(acc => (
-                <Row key={acc.id} title={acc.name} sub={`Earned ${inr(acc.earned_inr)} · charges ${inr(acc.charges_inr)}`}
+                <Row key={acc.id} title={acc.name} sub={`Earned ${totalMoney(acc, "earned").main} · charges ${totalMoney(acc, "charges").main}`}
                   value={inr(acc.profit_inr)} tone={acc.profit_inr < 0 ? "neg" : "pos"} valueSub="profit" />
               ))}
             </Group>

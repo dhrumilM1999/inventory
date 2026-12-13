@@ -5,7 +5,7 @@ import {
   RefreshCw, Send, TrendingUp, Wallet
 } from "lucide-react";
 import { api } from "../lib/api";
-import { usd, inr, thisMonth, monthLabel, shiftMonth, kindInfo, shortDate, pct } from "../lib/format";
+import { usd, inr, thisMonth, monthLabel, shiftMonth, kindInfo, shortDate, pct, categoryMoney, totalMoney, receivedMoney } from "../lib/format";
 import { lineIcon } from "../components/icons";
 import { Page, BarButton, Group, Row, Tile, Loading, ErrorBanner, Empty, Notice, useLoad } from "../components/ui";
 
@@ -72,7 +72,7 @@ export default function Dashboard({ go, syncTick }) {
             <div className="hero-amount">{inr(Math.max(0, a.pending_inr))}</div>
             <div className="hero-sub">{a.pending_inr > 0 ? "Earned after charges, minus what you received" : "All settled"}</div>
             <div className="hero-row">
-              <div><span>Received</span><b>{inr(a.received_inr - a.paid_inr)}</b></div>
+              <div><span>Received</span><b>{receivedMoney(a).main}</b>{receivedMoney(a).sub && <small>{receivedMoney(a).sub}</small>}</div>
               <div><span>Total profit</span><b>{inr(a.profit_inr)}</b></div>
             </div>
           </section>
@@ -86,8 +86,8 @@ export default function Dashboard({ go, syncTick }) {
           </div>
 
           <section className="tiles four">
-            <Tile label="Earned" icon={Banknote} color="green" value={inr(t.earned_inr)} sub={t.earned_usd ? usd(t.earned_usd) : "—"} />
-            <Tile label="Charges" icon={ReceiptText} color="red" value={inr(t.charges_inr)} sub={t.charges_usd ? usd(t.charges_usd) : "—"} />
+            <Tile label="Earned" icon={Banknote} color="green" value={totalMoney(t, "earned").main} sub={totalMoney(t, "earned").sub || "—"} />
+            <Tile label="Charges" icon={ReceiptText} color="red" value={totalMoney(t, "charges").main} sub={totalMoney(t, "charges").sub || "—"} />
             <Tile label="Investment" icon={Hammer} color="orange" value={inr(t.investment_inr)} sub="Making, packing…" />
             <Tile label="Profit" icon={TrendingUp} color={t.profit_inr < 0 ? "red" : "green"} value={inr(t.profit_inr)}
               tone={t.profit_inr < 0 ? "neg" : ""} sub={t.earned_inr ? `${pct(t.profit_inr, t.earned_inr)} of earned` : "—"} />
@@ -115,7 +115,7 @@ export default function Dashboard({ go, syncTick }) {
               return (
                 <Row key={`${c.kind}|${c.category}`} icon={ic.icon} color={ic.color} title={c.category}
                   sub={`${info.label}${c.count > 1 ? ` · ${c.count} lines` : ""}`}
-                  value={`${info.sign > 0 ? "+" : info.sign < 0 ? "−" : ""}${inr(c.amount_inr)}`} tone={info.tone} />
+                  value={categoryMoney(c)} tone={info.tone} />
               );
             }) : <Empty icon={Clock} title="Nothing this month" text="Add lines in the money book, or get them from eBay." />}
           </Group>
