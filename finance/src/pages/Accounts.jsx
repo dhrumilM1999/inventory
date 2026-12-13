@@ -4,7 +4,7 @@ import {
   BookOpen, CalendarDays, CheckCircle2, Link2, MessageCircle, Pencil, Plus, RefreshCw, Store, Trash2, Unlink
 } from "lucide-react";
 import { api } from "../lib/api";
-import { inr, shortDate, whatsappLink } from "../lib/format";
+import { inr, shortDate, whatsappLink, totalMoney, receivedMoney } from "../lib/format";
 import { Page, BarButton, Group, Row, Sheet, FormRow, Empty, Loading, ErrorBanner, Notice, useLoad, useForm, useSubmit } from "../components/ui";
 
 function holderMessage(account) {
@@ -12,9 +12,9 @@ function holderMessage(account) {
   return [
     `Hello${account.holder_name ? ` ${account.holder_name}` : ""},`, "",
     `${account.name} hisab:`,
-    `Earned: ${inr(t.earned_inr)}`,
-    `eBay charges: ${inr(t.charges_inr)}`,
-    `Received so far: ${inr(t.received_inr - t.paid_inr)}`,
+    `Earned: ${totalMoney(t, "earned").main}`,
+    `eBay charges: ${totalMoney(t, "charges").main}`,
+    `Received so far: ${receivedMoney(t).main}`,
     `Still to send: ${inr(t.pending_inr)}`
   ].join("\n");
 }
@@ -113,10 +113,10 @@ function AccountCard({ account: a, configured, go, onEdit, onChanged }) {
       )}
 
       <Group header="Money in this account">
-        <Row title="Earned" sub="Sales on eBay, before fees" value={inr(t.earned_inr)} tone="pos" />
-        <Row title="eBay took" sub="Fees, ads, refunds, labels" value={`− ${inr(t.charges_inr)}`} tone="neg" />
+        <Row title="Earned" sub="Sales on eBay, before fees" value={totalMoney(t, "earned").main} valueSub={totalMoney(t, "earned").sub} tone="pos" />
+        <Row title="eBay took" sub="Fees, ads, refunds, labels" value={`− ${totalMoney(t, "charges").main}`} valueSub={totalMoney(t, "charges").sub && `− ${totalMoney(t, "charges").sub}`} tone="neg" />
         <Row title="Profit" sub="Earned minus what eBay took" value={inr(t.profit_inr)} tone={t.profit_inr < 0 ? "neg" : undefined} />
-        <Row title="Sent to your bank" sub="eBay payouts" value={inr(t.received_inr - t.paid_inr)} />
+        <Row title="Sent to your bank" sub="eBay payouts" value={receivedMoney(t).main} valueSub={receivedMoney(t).sub} />
       </Group>
 
       <EbayGroup account={a} configured={configured} onChanged={onChanged} />

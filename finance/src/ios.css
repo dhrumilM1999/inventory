@@ -200,6 +200,7 @@ a { color: var(--tint); text-decoration: none; }
 .hero-row div { display: flex; flex-direction: column; gap: 1px; }
 .hero-row span { font-size: 12px; opacity: .75; }
 .hero-row b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hero-row small { font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums; }
 
 /* ---------- Tiles (stat widgets) ---------- */
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 30px; }

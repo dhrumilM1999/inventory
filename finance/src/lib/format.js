@@ -56,6 +56,20 @@ export function signedInr(entry) {
   return `${signOf(entry.kind)}${inr(entry.amount_inr)}`;
 }
 
+// Earned / charges totals: $ first, ₹ small under it. Falls back to ₹ when some lines were typed in ₹.
+// key: "earned" | "charges". Returns { main, sub }.
+export function totalMoney(t, key) {
+  if (t?.usd_full?.[key]) return { main: usd(t[`${key}_usd`]), sub: inr(t[`${key}_inr`]) };
+  return { main: inr(t?.[`${key}_inr`]), sub: null };
+}
+
+// Money that reached the bank: ₹ first, $ small under it (only when every payout was in $ and nothing was paid back).
+export function receivedMoney(t) {
+  const main = inr((t?.received_inr || 0) - (t?.paid_inr || 0));
+  const sub = t?.usd_full?.received && !t.paid_inr && t.received_usd ? usd(t.received_usd) : null;
+  return { main, sub };
+}
+
 // Ad fees are shown in $ only (they're charged in $). Totals and profit still count them in ₹.
 export const isAdFee = category => /ad fee|promot/i.test(String(category || ""));
 export const showUsdOnly = entry => isAdFee(entry.category) && entry.currency === "USD";

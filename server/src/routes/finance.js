@@ -103,16 +103,20 @@ const KINDS = ["earned", "charge", "investment", "received", "paid"];
 //   pending = net - received + paid         (still to reach your bank)
 function totalsOf(entries) {
   const t = { earned: 0, charge: 0, investment: 0, received: 0, paid: 0 };
-  const usd = { earned: 0, charge: 0 };
+  const usd = { earned: 0, charge: 0, received: 0 };
+  // A $ total is only shown when every line of that kind was in $ (a ₹ line can't be turned back into $).
+  const allUsd = { earned: true, charge: true, received: true };
   for (const e of entries) {
     t[e.kind] += num(e.amount_inr);
-    if (e.currency === "USD" && e.kind in usd) usd[e.kind] += num(e.amount);
+    if (!(e.kind in usd)) continue;
+    if (e.currency === "USD") usd[e.kind] += num(e.amount); else allUsd[e.kind] = false;
   }
   for (const key of Object.keys(t)) t[key] = round2(t[key]);
   const net = round2(t.earned - t.charge);
   return {
     earned_inr: t.earned, charges_inr: t.charge, investment_inr: t.investment, received_inr: t.received, paid_inr: t.paid,
-    earned_usd: round2(usd.earned), charges_usd: round2(usd.charge),
+    earned_usd: round2(usd.earned), charges_usd: round2(usd.charge), received_usd: round2(usd.received),
+    usd_full: { earned: allUsd.earned, charges: allUsd.charge, received: allUsd.received },
     net_inr: net, profit_inr: round2(net - t.investment), pending_inr: round2(net - t.received + t.paid),
     entries: entries.length
   };

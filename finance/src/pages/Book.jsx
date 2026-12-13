@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
-import { usd, inr, shortDate, today, thisMonth, monthLabel, shiftMonth, KINDS, kindInfo, lineMoney, showUsdOnly, dayHeading } from "../lib/format";
+import { usd, inr, shortDate, today, thisMonth, monthLabel, shiftMonth, KINDS, kindInfo, lineMoney, showUsdOnly, dayHeading, totalMoney, receivedMoney } from "../lib/format";
 import { lineIcon } from "../components/icons";
 import {
   Page, BarButton, Group, Row, Segmented, Sheet, FormRow, Empty, Loading, ErrorBanner, Notice, useLoad, useForm, useSubmit
@@ -71,9 +71,9 @@ export default function Book({ settings, syncTick, onSynced }) {
       {t && (
         <section className="tiles">
           <div className="tile"><div className="tile-head">Profit</div><div className={`tile-value ${t.profit_inr < 0 ? "neg" : "pos"}`}>{inr(t.profit_inr)}</div>
-            <div className="tile-sub">Earned {inr(t.earned_inr)} · charges {inr(t.charges_inr)}</div></div>
-          <div className="tile"><div className="tile-head">Received</div><div className="tile-value">{inr(t.received_inr - t.paid_inr)}</div>
-            <div className="tile-sub">Investment {inr(t.investment_inr)}</div></div>
+            <div className="tile-sub">Earned {totalMoney(t, "earned").main} · charges {totalMoney(t, "charges").main}</div></div>
+          <div className="tile"><div className="tile-head">Received</div><div className="tile-value">{receivedMoney(t).main}</div>
+            <div className="tile-sub">{receivedMoney(t).sub ? `${receivedMoney(t).sub} · ` : ""}Investment {inr(t.investment_inr)}</div></div>
         </section>
       )}
 
