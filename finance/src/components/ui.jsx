@@ -117,7 +117,7 @@ export function Segmented({ options, value, onChange, scroll, className = "", la
 
 export function Tile({ label, value, sub, icon: Icon, color = "blue", tone }) {
   return (
-    <article className="tile">
+    <article className={`tile tile-${color}`}>
       <div className="tile-head">{Icon && <span className={`dot ic-${color}`}><Icon /></span>}{label}</div>
       <div className={`tile-value ${tone || ""}`}>{value}</div>
       {sub && <div className="tile-sub">{sub}</div>}
